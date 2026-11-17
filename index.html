@@ -235,7 +235,7 @@ window.kirim = async function(){
     if(namaKetemu.skor < 90) pesan = `Maksud Bos <b>${namaKetemu.tebakan.nama}</b> ya? Ini ketemu nih:`;
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
-  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
+  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jad wal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
   tambahChat("mohon maaf bos, yang itu aku belum ada informasi. 🤔", "bot");
 }
 function toggleMic(){
