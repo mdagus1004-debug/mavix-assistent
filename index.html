@@ -120,7 +120,7 @@ window.tambahChat = function(teks, siapa){
   const chat = document.getElementById("chat");
   const div = document.createElement("div");
   div.className = "bubble " + siapa;
-  if(teks.includes('kartu') || teks.includes('btn-wa') || teks.includes('<div')){ div.innerHTML = teks; }
+  if(teks.includes('class="kartu"') || teks.includes('btn-wa') || teks.includes('<div')){ div.innerHTML = teks; }
   else { div.innerHTML = formatWA(teks); }
   chat.prepend(div);
   while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
@@ -228,7 +228,7 @@ window.kirim = async function(){
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
   if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
-  tambahChat(`mohon maaf bos, yang itu aku belum ada informasi. 🤔, "bot");
+  tambahChat(`mohon maaf bos, yang itu aku belum ada informasi. 🤔', "bot");
 }
 function toggleMic(){
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -279,8 +279,7 @@ function formatWA(text){
     let label = n.startsWith('62') ? 'ID' : 'MY';
     return '<a href="https://wa.me/' + n + '" target="_blank" style="color:#25D366;font-weight:bold;">' + match + ' ' + label + '</a>';
   });
-}
-  }
+
 }
 </script>
 </div>
