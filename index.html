@@ -299,9 +299,24 @@ async function updateBesokDanPengingat(){
       return;
     }
 
-    let list = data.map(d => "• " + (d.nama || d.nama_klien || 'Klien') + " jam " + (d.jam || '-')).join('<br>');
-    box.innerHTML = "📅 <b>BESOK (" + tglBesok + "): " + data.length + " Klien</b><br>" + list;
-
+    let list = data.map(d => {
+  let nama = d.nama || d.nama_klien || 'Klien';
+  let jam = d.jam || '-';
+  // CARI NOMOR HP - COBA SEMUA NAMA KOLOM YANG MUNGKIN
+  let hp = d.no_hp || d.phone || d.whatsapp || d.telepon || d.telp || d.nomor || d.hp || d.no_telepon || '';
+  let linkWA = '';
+  if(hp){
+    let n = String(hp).replace(/[^0-9]/g, '');
+    if(n.startsWith('0')){
+      if(n.startsWith('08')) n = '62' + n.slice(1);
+      else n = '60' + n.slice(1);
+    }
+    let bendera = n.startsWith('62') ? '🇮🇩' : '🇲🇾';
+    linkWA = ` <a href="https://wa.me/${n}" target="_blank" style="color:#25D366; font-weight:bold; text-decoration:none;">📱 ${hp} ${bendera}</a>`;
+  }
+  return "• " + nama + " jam " + jam + linkWA;
+}).join('<br>');
+box.innerHTML = "📋 <b>BESOK (" + tglBesok + "): " + data.length + " Klien</b><br>" + list;
     // PENGINGAT PAGI - Kalau buka pagi, robot terus cakap
     const jamSkrg = new Date().getHours();
     if(jamSkrg < 12){
