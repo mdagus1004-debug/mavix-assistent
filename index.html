@@ -27,7 +27,7 @@
 <p class="sub">Tekan orb / tombol untuk bicara</p>
 <div id="orb">🎤</div>
 <div id="status">Siap. Tekan orb untuk mulai.</div>
-<div id="chatBox"><div class="msg ai">Halo Bos, saya Mavix. Bilang "jadwal besok" atau "cari klien Budi".</div></div>
+<div id="chatBox"><div class="msg ai">Halo Bos, saya Mavix. Bilang "jadwal besok" atau "cari jadwal Budi".</div></div>
 <button id="btnMulai">Mulai Bicara</button>
 <p><small>Token Harbor aktif • Supabase aktif</small></p>
 
@@ -90,23 +90,23 @@ function mulaiDengar() {
 async function ambilJadwal(tanggalStr) {
   if (!supabaseClient) { robotBicara('Supabase belum terhubung. Cek URL dan Key di kode.'); return; }
   try {
-    const { data, error } = await supabaseClient.from('klien').select('*').eq('tanggal_pulang', tanggalStr).order('jam', { ascending: true });
+    const { data, error } = await supabaseClient.from('jadwal').select('*').eq('tanggal_pulang', tanggalStr).order('jam', { ascending: true });
     if (error) throw error;
     if (!data || data.length === 0) { robotBicara('Tidak ada jadwal untuk tanggal ' + tanggalStr); return; }
-    const list = data.map((j, i) => (i+1) + '. ' + j.jam + ' - ' + (j.kegiatan || j.judul || '-') + ' - ' + (j.klien || '')).join('\n');
+    const list = data.map((j, i) => (i+1) + '. ' + j.jam + ' - ' + (j.kegiatan || j.judul || '-') + ' - ' + (j.jadwal || '')).join('\n');
     robotBicara('Jadwal ' + tanggalStr + ':\n' + list);
   } catch(e) { robotBicara('Gagal ambil jadwal: ' + e.message); }
 }
 
-async function cariKlien(nama) {
+async function carijadwal(nama) {
   if (!supabaseClient) { robotBicara('Supabase belum terhubung.'); return; }
   try {
-    const { data, error } = await supabaseClient.from('klien').select('*').ilike('nama', '%' + nama + '%');
+    const { data, error } = await supabaseClient.from('jadwal').select('*').ilike('nama', '%' + nama + '%');
     if (error) throw error;
-    if (!data || data.length === 0) { robotBicara('Klien ' + nama + ' tidak ketemu.'); return; }
+    if (!data || data.length === 0) { robotBicara('jadwal ' + nama + ' tidak ketemu.'); return; }
     const k = data[0];
     robotBicara('Ketemu: ' + k.nama + ', HP: ' + (k.hp || k.telepon || '-') + ', Alamat: ' + (k.alamat || '-'));
-  } catch(e) { robotBicara('Gagal cari klien: ' + e.message); }
+  } catch(e) { robotBicara('Gagal cari jadwal: ' + e.message); }
 }
 
 async function tanyaTokenHarbor(pertanyaan) {
@@ -134,11 +134,11 @@ function prosesPerintah(teks) {
     const str = h.getFullYear() + '-' + String(h.getMonth()+1).padStart(2,'0') + '-' + String(h.getDate()).padStart(2,'0');
     ambilJadwal(str); return;
   }
-  if (t.includes('cari klien') || t.includes('cari ')) {
-    const nama = teks.replace(/cari klien|cari/i, '').trim();
-    if (nama) { cariKlien(nama); return; }
+  if (t.includes('cari jadwal') || t.includes('cari ')) {
+    const nama = teks.replace(/cari jadwal|cari/i, '').trim();
+    if (nama) { carijadwal(nama); return; }
   }
-  if (t.includes('halo') || t.includes('hai')) { robotBicara('Halo Bos, siap bantu. Mau cek jadwal atau cari klien?'); return; }
+  if (t.includes('halo') || t.includes('hai')) { robotBicara('Halo Bos, siap bantu. Mau cek jadwal hariIni?'); return; }
   tanyaTokenHarbor(teks);
 }
 
