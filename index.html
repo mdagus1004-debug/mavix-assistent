@@ -116,7 +116,7 @@ window.tambahChat = function(teks, siapa){
   const chat = document.getElementById("chat");
   const div = document.createElement("div");
   div.className = "bubble " + siapa;
-  div.innerHTML = teks;
+  div.innerHTML = formatWA(teks);
   chat.prepend(div);
   while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
   chat.scrollTop = 0;
@@ -316,7 +316,19 @@ async function updateBesokDanPengingat(){
 
 // Panggil dia lepas page load
 setTimeout(updateBesokDanPengingat, 1000);
-
+// A SAJA - AUTO LINK WHATSAPP DI DALAM CHAT
+function formatWA(text){
+  return text.replace(/(\+?6[02]\d{7,11}|0\d{8,11})/g, function(match){
+    let n = match.replace(/[^0-9]/g, '');
+    if(n.startsWith('0')){
+      if(n.startsWith('08')) n = '62' + n.slice(1); // Indonesia
+      else n = '60' + n.slice(1); // Malaysia
+    }
+    if(n.startsWith('+')) n = n.slice(1);
+    let label = n.startsWith('62') ? '🇮🇩' : '🇲🇾';
+    return '<a href="https://wa.me/' + n + '" target="_blank" style="color:#25D366; font-weight:bold; text-decoration:none;">📱 ' + match + ' ' + label + '</a>';
+  });
+}
 </script>
 
 </body>
