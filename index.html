@@ -228,7 +228,7 @@ window.kirim = async function(){
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
   if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
-  tambahChat(`mohon maaf bos, yang itu aku belum ada informasi. 🤔 Coba gini:<br>• <b>"24 november"</b><br>• <b>"senin depan siapa?"</b><br>• <b>"atau tulis namanya"</b>`, "bot");
+  tambahChat(`mohon maaf bos, yang itu aku belum ada informasi. 🤔, "bot");
 }
 function toggleMic(){
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
