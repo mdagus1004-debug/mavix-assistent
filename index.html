@@ -4,56 +4,56 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mavix Bos - Asisten Jadwal</title>
+<link rel="icon" href="mavix-icon.png">
+<link rel="apple-touch-icon" href="mavix-icon.png">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mavix">
 <style>
-  #chat{
-  height: calc(100vh - 220px) !important;
-  overflow-y: auto !important;
-  padding-bottom: 100px !important;
-}
-*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
-body{background:#0f172a;color:white;margin:0;padding:14px}
-h2{text-align:center;margin:6px 0 2px}
-p.sub{text-align:center;color:#94a3b8;margin:0 0 12px;font-size:13px}
-#chat{background:#1e293b;border-radius:16px;padding:14px;height:420px;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column}
-.bubble{padding:10px 12px;border-radius:14px;margin:6px 0;max-width:92%;line-height:1.5;word-break:break-word;transition:opacity .5s}
-.bubble.me{background:#2563eb;align-self:flex-end}
-.bubble.bot{background:#334155;align-self:flex-start}
-.kartu{background:#0f172a;border:1px solid #475569;border-radius:12px;padding:10px;margin:8px 0}
-.btn-wa{display:inline-block;background:#22c55e;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px;font-size:13px}
-.btn-call{display:inline-block;background:#0ea5e9;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px;margin-left:6px;font-size:13px}
-.row{display:flex;gap:8px}
-input#cari{flex:1;padding:12px;border-radius:12px;border:none;background:#1e293b;color:white;font-size:16px;outline:none}
-button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12px;padding:12px}
-#btnMic{
-  background:#dc2626;
-  min-width:100px;
-  width:100px;
-  height:90px;
-  font-size:24px;
-  padding:0;
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  border-radius:14px;
-}
-#btnMic.on{background:#16a34a; animation:kedip 0.8s infinite}
-@keyframes kedip{ 0%{transform:scale(1)} 50%{transform:scale(1.08)} 100%{transform:scale(1)} }
-#btnKirim{background:#2563eb; min-width:68px; font-size:14px}
-#btnSuara{background:#f59e0b}.status{text-align:center;font-size:12px;color:#94a3b8;margin-top:8px}
+  #chat{ height: calc(100vh - 260px) !important; overflow-y: auto !important; padding-bottom: 100px !important; }
+  *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+  body{background:#0f172a;color:white;margin:0;padding:14px}
+  /* HEADER LOGO MAVIX */
+  .header{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#0b1226,#122a55);border:1px solid #1e3a5f;border-radius:16px;padding:10px 14px;margin-bottom:12px}
+  .header img{width:52px;height:52px;border-radius:14px;object-fit:cover;flex-shrink:0}
+  .header h2{margin:0;font-size:20px;letter-spacing:1px}
+  .header p{margin:2px 0 0;color:#7dd3fc;font-size:12px}
+  p.sub{text-align:center;color:#94a3b8;margin:0 0 12px;font-size:13px}
+  #chat{background:#1e293b;border-radius:16px;padding:14px;height:420px;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column}
+  .bubble{padding:10px 12px;border-radius:14px;margin:6px 0;max-width:92%;line-height:1.5;word-break:break-word;transition:opacity .5s}
+  .bubble.me{background:#2563eb;align-self:flex-end}
+  .bubble.bot{background:#334155;align-self:flex-start}
+  .kartu{background:#0f172a;border:1px solid #475569;border-radius:12px;padding:10px;margin:8px 0}
+  .btn-wa{display:inline-block;background:#22c55e;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px;font-size:13px}
+  .btn-call{display:inline-block;background:#0ea5e9;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px;margin-left:6px;font-size:13px}
+  .row{display:flex;gap:8px}
+  input#cari{flex:1;padding:12px;border-radius:12px;border:none;background:#1e293b;color:white;font-size:16px;outline:none}
+  button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12px;padding:12px}
+  #btnMic{background:#dc2626;min-width:100px;width:100px;height:90px;font-size:24px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:14px}
+  #btnMic.on{background:#16a34a; animation:kedip 0.8s infinite}
+  @keyframes kedip{ 0%{transform:scale(1)} 50%{transform:scale(1.08)} 100%{transform:scale(1)} }
+  #btnKirim{background:#2563eb; min-width:68px; font-size:14px}
+  #btnSuara{background:#f59e0b}.status{text-align:center;font-size:12px;color:#94a3b8;margin-top:8px}
 </style>
 </head>
 <body>
 
-<h2>🤖 Mavix Bos</h2>
+<!-- HEADER PAKAI LOGO TERAKHIR -->
+<div class="header">
+  <img src="mavix-icon.png" alt="Mavix">
+  <div>
+    <h2>MAVIX BOS</h2>
+    <p>Asisten Pintar • Online</p>
+  </div>
+</div>
 <p class="sub">Ngomong aja Bos, nggak usah ngetik - hilang sendiri 3 menit</p>
 
-<!-- KOTAK BESOK -->
-<div id="besokBox" style="background:#FFF3CD; border:1px solid #FFC107; padding:10px; border-radius:10px; margin:10px; font-size:14px;">
+<div id="besokBox" style="background:#FFF3CD; color:#111; border:1px solid #FFC107; padding:10px; border-radius:10px; margin:10px 0; font-size:14px;">
   ⏳ Memuat jadwal besok...
 </div>
 
 <div id="chat">
-  <div id="chat">
   <div class="bubble bot">Halo Bos! 😁 Mau cek jadwal apa? Coba ngomong <b>"tanggal 24"</b> atau <b>"senin depan siapa?"</b></div>
 </div>
 
@@ -68,16 +68,11 @@ button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12p
 <div class="status" id="status">Siap Bos...</div>
 
 <script>
-// ==================== 1. ISI PUNYA BOS DI SINI ====================
 const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_lqUhFiFqnXZd6rdRFB7r0w_HD6xCJxM";
-// ==================================================================
-
 let semuaData = [];
 let nungguKonfirmasiHapus = false;
 let recognition = null;
-
-// ==================== 2. AMBIL DATA ====================
 async function ambilData(){
   try{
     const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*&order=tanggal.asc", { headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
@@ -85,8 +80,6 @@ async function ambilData(){
   }catch(e){ semuaData = []; }
 }
 ambilData();
-
-// ==================== 3. FORMAT & KARTU ====================
 function formatIndo(tgl){
   if(!tgl) return "-";
   const bln = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
@@ -94,17 +87,14 @@ function formatIndo(tgl){
 }
 function buatLinkWA(nama, nohp){
   let no = String(nohp||"").replace(/[^0-9]/g,"");
-  // Kalau sudah 60 / 62, biarkan. Kalau 0..., cek: 08 = Indonesia, 01 = Malaysia
   if(no.startsWith("0")){
     if(no.startsWith("08")) no = "62" + no.slice(1);
     else no = "60" + no.slice(1);
   }
   return "https://wa.me/" + no;
 }
-
 function kartu(j){
   let wa = "", call = "";
-  // PAKAI j.wa DULU, BARU j.nohp BIAR DUA-DUANYA JALAN
   let nomor = j.wa || j.nohp || "";
   if(nomor){
     wa = `<a class="btn-wa" href="${buatLinkWA(j.nama, nomor)}" target="_blank">📱 WA ${j.nama}</a>`;
@@ -117,21 +107,16 @@ function kartu(j){
   }
   return `<div class="kartu"><b>${j.nama}</b><br>📅 ${formatIndo(j.tanggal)}<br>🕐 Jam ${j.jam||"-"}<br>📍 ${j.lokasi||"-"}<br>${wa} ${call}</div>`;
 }
-  function tampilList(list, judul){
+function tampilList(list, judul){
   if(list.length===0) return "Kosong Bos 😅";
   return judul + list.map(j=>kartu(j)).join("");
 }
-
-// ==================== 4. CHAT - HILANG SENDIRI 3 MENIT (PILIHAN A) ====================
 window.tambahChat = function(teks, siapa){
   const chat = document.getElementById("chat");
   const div = document.createElement("div");
   div.className = "bubble " + siapa;
-  if(teks.includes('kartu') || teks.includes('btn-wa') || teks.includes('<div')){
-  div.innerHTML = teks;
-} else {
-  div.innerHTML = formatWA(teks);
-}
+  if(teks.includes('kartu') || teks.includes('btn-wa') || teks.includes('<div')){ div.innerHTML = teks; }
+  else { div.innerHTML = formatWA(teks); }
   chat.prepend(div);
   while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
   chat.scrollTop = 0;
@@ -139,13 +124,8 @@ window.tambahChat = function(teks, siapa){
     let bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|📋|⚠️|👀|😅|😁|🎉|🙏/g,"");
     bicara(bersih);
   }
-  setTimeout(() => {
-    div.style.opacity = "0";
-    setTimeout(() => { if(div.parentNode) div.remove(); }, 500);
-  }, 180000);
+  setTimeout(() => { div.style.opacity = "0"; setTimeout(() => { if(div.parentNode) div.remove(); }, 500); }, 180000);
 }
-
-// ==================== 5. SUARA BOT ====================
 function bicara(teks){
   if(!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
@@ -154,8 +134,6 @@ function bicara(teks){
   window.speechSynthesis.speak(u);
 }
 window.tesSuara = function(){ bicara("Halo Bos, ini suara Mavix, udah bisa ya Bos"); }
-
-// ==================== 6. CARI NAMA PINTAR (TYPO) ====================
 function hitungMirip(a,b){
   a=a.toLowerCase(); b=b.toLowerCase();
   if(b.includes(a) || a.includes(b)) return 100;
@@ -176,8 +154,6 @@ function cariNamaPintar(k){
   if(best && skorBest>=55) return {data:semuaData.filter(j=>j.nama===best.nama), tebakan:best, skor:skorBest};
   return null;
 }
-
-// ==================== 7. PARSE TANGGAL ====================
 function parseTanggal(k){
   const blnMap = {januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12",jan:"01",feb:"02",mar:"03",apr:"04",jun:"06",jul:"07",agu:"08",sep:"09",okt:"10",nov:"11",des:"12"};
   let m = k.match(/(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|sep|okt|nov|des)/);
@@ -204,15 +180,12 @@ function parseTanggal(k){
   if(m3 && k.includes("tanggal")) return {tglDoang:String(m3[1]).padStart(2,"0"), label:"tanggal "+m3[1]};
   return null;
 }
-
-// ==================== 8. KIRIM - OTAK UTAMA ====================
 window.kirim = async function(){
   const input = document.getElementById("cari");
   let kata = input.value.trim(); if(!kata) return;
   tambahChat(kata, "me"); input.value = "";
   if(semuaData.length===0){ tambahChat("⏳ Sebentar Bos, aku ambil dulu datanya...", "bot"); await ambilData(); }
   const k = kata.toLowerCase();
-
   if(nungguKonfirmasiHapus){
     if(k.includes("ya") || k.includes("hapus") || k.includes("iy")){
       tambahChat("Oke Bos, lagi aku hapus semua ya... ⏳", "bot");
@@ -230,16 +203,11 @@ window.kirim = async function(){
     nungguKonfirmasiHapus = true;
     tambahChat(`⚠️ <b>Yakin Bos mau hapus semua?</b><br>Ini ada <b>${semuaData.length} jadwal</b> loh.<br><br>Ngomong <b>"YA HAPUS"</b> kalau yakin, atau <b>"NGGAK JADI"</b> kalau batal.`, "bot"); return;
   }
-  if(k.includes("cuma satu") || k.includes("cuma 1") || k.includes("satu aja")){
-    tambahChat(`Iya Bos, bener, <b>cuma 1 aja</b> kok jadwalnya. 😁`, "bot"); return;
-  }
-  if(k.includes("banyak kali") || k.includes("kok banyak") || k.includes("kenapa banyak") || k.includes("apanya")){
-    tambahChat(`Eh nggak banyak kok Bos, <b>cuma 1 aja</b> itu. 😅<br>Maaf ya tadi aku nampilinnya berulang-ulang, makanya keliatan banyak.`, "bot"); return;
-  }
+  if(k.includes("cuma satu") || k.includes("cuma 1") || k.includes("satu aja")){ tambahChat(`Iya Bos, bener, <b>cuma 1 aja</b> kok jadwalnya. 😁`, "bot"); return; }
+  if(k.includes("banyak kali") || k.includes("kok banyak") || k.includes("kenapa banyak") || k.includes("apanya")){ tambahChat(`Eh nggak banyak kok Bos, <b>cuma 1 aja</b> itu. 😅<br>Maaf ya tadi aku nampilinnya berulang-ulang, makanya keliatan banyak.`, "bot"); return; }
   if(k.includes("halo")||k.includes("hai")||k==="hi"){ tambahChat("Halo juga Bos! 😁 Mau cek jadwal apa nih? Coba <b>'senin depan siapa?'</b>", "bot"); return; }
   if(k.includes("makasih")||k.includes("thanks")){ tambahChat("Siap Bos, sama-sama! 🙏", "bot"); return; }
   if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){ tambahChat(`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊`, "bot"); return; }
-
   const parsed = parseTanggal(k);
   if(parsed){
     let hasil = [];
@@ -257,109 +225,56 @@ window.kirim = async function(){
   if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
   tambahChat(`mohon maaf bos, yang itu aku belum ada informasi. 🤔 Coba gini:<br>• <b>"24 november"</b><br>• <b>"senin depan siapa?"</b><br>• <b>"atau tulis namanya"</b>`, "bot");
 }
-
-// ==================== 9. MIC GRATIS - CHROME AJA, AUTO KIRIM ====================
 function toggleMic(){
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!Speech){
-    document.getElementById("status").innerText = "Chrome Bos belum support mic, update lagi ya Bos";
-    return;
-  }
+  if(!Speech){ document.getElementById("status").innerText = "Chrome Bos belum support mic, update lagi ya Bos"; return; }
   if(recognition){ recognition.stop(); return; }
   recognition = new Speech();
-  recognition.lang = "id-ID";
-  recognition.interimResults = false;
-  recognition.onstart = () => {
-    document.getElementById("btnMic").classList.add("on");
-    document.getElementById("btnMic").innerText = "⏹️ STOP";
-    document.getElementById("status").innerText = "🎤 Lagi dengerin... ngomong Bos...";
-  };
-  recognition.onresult = (e) => {
-    let teks = e.results[0][0].transcript;
-    document.getElementById("cari").value = teks;
-    document.getElementById("status").innerText = "Siap Bos...";
-    setTimeout(()=> window.kirim(), 300);
-  };
-  recognition.onend = () => {
-    recognition = null;
-    document.getElementById("btnMic").classList.remove("on");
-    document.getElementById("btnMic").innerText = "🎤";
-    document.getElementById("status").innerText = "Siap Bos...";
-  };
-  recognition.onerror = () => {
-    recognition = null;
-    document.getElementById("btnMic").classList.remove("on");
-    document.getElementById("btnMic").innerText = "🎤";
-    document.getElementById("status").innerText = "Nggak kedengeran Bos, coba lagi ya...";
-  };
+  recognition.lang = "id-ID"; recognition.interimResults = false;
+  recognition.onstart = () => { document.getElementById("btnMic").classList.add("on"); document.getElementById("btnMic").innerText = "⏹️ STOP"; document.getElementById("status").innerText = "🎤 Lagi dengerin... ngomong Bos..."; };
+  recognition.onresult = (e) => { let teks = e.results[0][0].transcript; document.getElementById("cari").value = teks; document.getElementById("status").innerText = "Siap Bos..."; setTimeout(()=> window.kirim(), 300); };
+  recognition.onend = () => { recognition = null; document.getElementById("btnMic").classList.remove("on"); document.getElementById("btnMic").innerText = "🎤"; document.getElementById("status").innerText = "Siap Bos..."; };
+  recognition.onerror = () => { recognition = null; document.getElementById("btnMic").classList.remove("on"); document.getElementById("btnMic").innerText = "🎤"; document.getElementById("status").innerText = "Nggak kedengeran Bos, coba lagi ya..."; };
   recognition.start();
 }
-function stopMic(){ if(recognition) recognition.stop(); }
-
-  // ============ 10. PENGINGAT PAGI + JADWAL BESOK ============
 async function updateBesokDanPengingat(){
   try{
-    // Ambil besok punya tanggal
-    const besok = new Date();
-    besok.setDate(besok.getDate() + 1);
-    const tglBesok = besok.toISOString().slice(0,10); // YYYY-MM-DD
-
-    // Ambil data dari Supabase - ikut nama table Bos yang lama
-    const { data, error } = await supabaseClient.from('jadwal').select('*').eq('tanggal', tglBesok);
-    if(error) return;
-
+    const besok = new Date(); besok.setDate(besok.getDate() + 1);
+    const tglBesok = besok.toISOString().slice(0,10);
+    const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*&tanggal=eq."+tglBesok, { headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
+    const data = await res.json();
     const box = document.getElementById('besokBox');
-    if(!data || data.length === 0){
-      box.innerHTML = "📅 <b>BESOK (" + tglBesok + "):</b> Kosong Bos, boleh rehat sikit. 😎";
-      return;
-    }
-
+    if(!data || data.length === 0){ box.innerHTML = "📅 <b>BESOK (" + tglBesok + "):</b> Kosong Bos, boleh rehat sikit. 😎"; return; }
     let list = data.map(d => {
-  let nama = d.nama || d.nama_klien || 'Klien';
-  let jam = d.jam || '-';
-  // CARI NOMOR HP - COBA SEMUA NAMA KOLOM YANG MUNGKIN
-  let hp = d.no_hp || d.phone || d.whatsapp || d.telepon || d.telp || d.nomor || d.hp || d.no_telepon || '';
-  let linkWA = '';
-  if(hp){
-    let n = String(hp).replace(/[^0-9]/g, '');
-    if(n.startsWith('0')){
-      if(n.startsWith('08')) n = '62' + n.slice(1);
-      else n = '60' + n.slice(1);
-    }
-    let bendera = n.startsWith('62') ? '🇮🇩' : '🇲🇾';
-    linkWA = ` <a href="https://wa.me/${n}" target="_blank" style="color:#25D366; font-weight:bold; text-decoration:none;">📱 ${hp} ${bendera}</a>`;
-  }
-  return "• " + nama + " jam " + jam + linkWA;
-}).join('<br>');
-box.innerHTML = "📋 <b>BESOK (" + tglBesok + "): " + data.length + " Klien</b><br>" + list;
-    // PENGINGAT PAGI - Kalau buka pagi, robot terus cakap
+      let nama = d.nama || d.nama_klien || 'Klien';
+      let jam = d.jam || '-';
+      let hp = d.no_hp || d.phone || d.whatsapp || d.telepon || d.telp || d.nomor || d.hp || d.no_telepon || d.wa || d.nohp || '';
+      let linkWA = '';
+      if(hp){
+        let n = String(hp).replace(/[^0-9]/g, '');
+        if(n.startsWith('0')){ if(n.startsWith('08')) n = '62' + n.slice(1); else n = '60' + n.slice(1); }
+        let bendera = n.startsWith('62') ? '🇮🇩' : '🇲🇾';
+        linkWA = ` <a href="https://wa.me/${n}" target="_blank" style="color:#25D366; font-weight:bold; text-decoration:none;">📱 ${hp} ${bendera}</a>`;
+      }
+      return "• " + nama + " jam " + jam + linkWA;
+    }).join('<br>');
+    box.innerHTML = "📋 <b>BESOK (" + tglBesok + "): " + data.length + " Klien</b><br>" + list;
     const jamSkrg = new Date().getHours();
     if(jamSkrg < 12){
-      setTimeout(()=>{
-        const pesan = "BEEP BOOP... LAPORAN PAGI BOS. BESOK ADA " + data.length + " JADWAL. SIAPKAN AWAL-AWAL YA BOS. BEEP.";
-        // Kalau Bos dah ada fungsi ngomong, dia akan bunyi. Kalau takde, dia jadi chat je
-        if(typeof ngomong === 'function') ngomong(pesan);
-      }, 1500);
+      setTimeout(()=>{ const pesan = "BEEP BOOP... LAPORAN PAGI BOS. BESOK ADA " + data.length + " JADWAL. SIAPKAN AWAL-AWAL YA BOS. BEEP."; if(typeof bicara === 'function') bicara(pesan); }, 1500);
     }
   }catch(e){ console.log("Besok skip dulu", e); }
 }
-
-// Panggil dia lepas page load
 setTimeout(updateBesokDanPengingat, 1000);
-// A SAJA - AUTO LINK WHATSAPP DI DALAM CHAT
 function formatWA(text){
   return text.replace(/(\+?6[02]\d{7,11}|0\d{8,11})/g, function(match){
     let n = match.replace(/[^0-9]/g, '');
-    if(n.startsWith('0')){
-      if(n.startsWith('08')) n = '62' + n.slice(1); // Indonesia
-      else n = '60' + n.slice(1); // Malaysia
-    }
+    if(n.startsWith('0')){ if(n.startsWith('08')) n = '62' + n.slice(1); else n = '60' + n.slice(1); }
     if(n.startsWith('+')) n = n.slice(1);
     let label = n.startsWith('62') ? '🇮🇩' : '🇲🇾';
     return '<a href="https://wa.me/' + n + '" target="_blank" style="color:#25D366; font-weight:bold; text-decoration:none;">📱 ' + match + ' ' + label + '</a>';
   });
 }
 </script>
-
 </body>
 </html>
