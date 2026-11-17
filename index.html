@@ -132,7 +132,11 @@ window.tambahChat = function(teks, siapa){
   const chat = document.getElementById("chat");
   const div = document.createElement("div");
   div.className = "bubble " + siapa;
+  if(teks.includes('kartu') || teks.includes('btn-wa') || teks.includes('<div')){
+  div.innerHTML = teks;
+} else {
   div.innerHTML = formatWA(teks);
+}
   chat.prepend(div);
   while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
   chat.scrollTop = 0;
