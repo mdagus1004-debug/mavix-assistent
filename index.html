@@ -90,7 +90,7 @@ function mulaiDengar() {
 async function ambilJadwal(tanggalStr) {
   if (!supabaseClient) { robotBicara('Supabase belum terhubung. Cek URL dan Key di kode.'); return; }
   try {
-    const { data, error } = await supabaseClient.from('jadwal').select('*').eq('tanggal', tanggalStr).order('jam', { ascending: true });
+    const { data, error } = await supabaseClient.from('klien').select('*').eq('tanggal_pulang', tanggalStr).order('jam', { ascending: true });
     if (error) throw error;
     if (!data || data.length === 0) { robotBicara('Tidak ada jadwal untuk tanggal ' + tanggalStr); return; }
     const list = data.map((j, i) => (i+1) + '. ' + j.jam + ' - ' + (j.kegiatan || j.judul || '-') + ' - ' + (j.klien || '')).join('\n');
