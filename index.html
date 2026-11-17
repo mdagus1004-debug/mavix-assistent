@@ -206,7 +206,7 @@ window.kirim = async function(){
   }
   if(k.includes("cuma satu") || k.includes("cuma 1") || k.includes("satu aja")){ tambahChat(`Iya Bos, bener, <b>cuma 1 aja</b> kok jadwalnya. 😁`, "bot"); return; }
   if(k.includes("banyak kali") || k.includes("kok banyak") || k.includes("kenapa banyak") || k.includes("apanya")){ tambahChat(`Eh nggak banyak kok Bos, <b>cuma 1 aja</b> itu. 😅<br>Maaf ya tadi aku nampilinnya berulang-ulang, makanya keliatan banyak.`, "bot"); return; }
-  if(k.includes("halo")||k.includes("hai")||k==="hi"){ tambahChat("Halo juga Bos! 😁 Mau cek jadwal apa nih?, "bot"); return; }
+  if(k.includes("halo")||k.includes("hai")||k==="hi"){ tambahChat("Halo juga Bos! 😁 Mau cek jadwal apa nih?", "bot"); return; }
   if(k.includes("makasih")||k.includes("thanks")){ tambahChat("Siap Bos, sama-sama! 🙏", "bot"); return; }
   if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){ tambahChat(`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊`, "bot"); return; }
   const parsed = parseTanggal(k);
