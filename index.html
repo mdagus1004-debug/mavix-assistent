@@ -129,12 +129,23 @@ window.tambahChat = function(teks, siapa){
 }
 function bicara(teks){
   if(!("speechSynthesis" in window)) return;
+  // JANGAN SEBUT WA / TELEPON - TAMPILKAN JE
+  teks = String(teks || "")
+    .replace(/WA Kak[^\n]*/gi, "")
+    .replace(/WA[^\n]*/gi, "")
+    .replace(/Telpon[^\n]*/gi, "")
+    .replace(/Telepon[^\n]*/gi, "")
+    .replace(/https?:\/\/wa\.me\/\S+/gi, "")
+    .replace(/\+62[\d\s\-()]+/g, "")
+    .replace(/\b08\d{8,13}\b/g, "")
+    .replace(/\s+/g, " ").trim();
+  if(!teks) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(teks);
   u.lang = "id-ID"; u.rate = 1.05;
   window.speechSynthesis.speak(u);
 }
-window.tesSuara = function(){ bicara("Halo Bos, ini suara Mavix, udah bisa ya Bos"); }
+  window.tesSuara = function(){ bicara("Halo Bos, ini suara Mavix, udah bisa ya Bos"); }
 function hitungMirip(a,b){
   a=a.toLowerCase(); b=b.toLowerCase();
   if(b.includes(a) || a.includes(b)) return 100;
