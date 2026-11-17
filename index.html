@@ -21,9 +21,9 @@ input#cari{flex:1;padding:12px;border-radius:12px;border:none;background:#1e293b
 button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12px;padding:12px}
 #btnMic{
   background:#dc2626;
-  min-width:81px;
-  width:81px;
-  height:72px;
+  min-width:100px;
+  width:100px;
+  height:90px;
   font-size:24px;
   padding:0;
   display:flex;
@@ -34,7 +34,7 @@ button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12p
 #btnMic.on{background:#16a34a; animation:kedip 0.8s infinite}
 @keyframes kedip{ 0%{transform:scale(1)} 50%{transform:scale(1.08)} 100%{transform:scale(1)} }
 #btnKirim{background:#2563eb; min-width:68px; font-size:14px}
-.status{text-align:center;font-size:12px;color:#94a3b8;margin-top:8px}
+#btnSuara{background:#f59e0b}.status{text-align:center;font-size:12px;color:#94a3b8;margin-top:8px}
 </style>
 </head>
 <body>
@@ -229,9 +229,8 @@ window.kirim = async function(){
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
   if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
-  tambahChat(`Hmm, yang itu aku belum ada informasi Bos. 🤔 Coba cari data yang lain', "bot");
+  tambahChat(`Hmm, yang itu aku belum nangkep Bos. 🤔 Coba gini:<br>• <b>"24 november"</b><br>• <b>"senin depan siapa?"</b><br>• <b>"febianicha"</b>`, "bot");
 }
-
 
 // ==================== 9. MIC GRATIS - CHROME AJA, AUTO KIRIM ====================
 function toggleMic(){
@@ -270,12 +269,6 @@ function toggleMic(){
   recognition.start();
 }
 function stopMic(){ if(recognition) recognition.stop(); }
-
-       }
-     }
-  }
-}
-}
 </script>
 </body>
 </html>
