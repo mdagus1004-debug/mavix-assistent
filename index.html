@@ -112,9 +112,9 @@ window.tambahChat = function(teks, siapa){
   const div = document.createElement("div");
   div.className = "bubble " + siapa;
   div.innerHTML = teks;
-  chat.appendChild(div);
+  chat.prepend(div);
   while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
-  chat.scrollTop = chat.scrollHeight;
+  chat.scrollTop = 0;
   if(siapa === "bot"){
     let bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|📋|⚠️|👀|😅|😁|🎉|🙏/g,"");
     bicara(bersih);
@@ -285,7 +285,7 @@ async function updateBesokDanPengingat(){
     const tglBesok = besok.toISOString().slice(0,10); // YYYY-MM-DD
 
     // Ambil data dari Supabase - ikut nama table Bos yang lama
-    const { data, error } = await supabase.from('jadwal').select('*').eq('tanggal', tglBesok);
+    const { data, error } = await supabaseClient.from('jadwal').select('*').eq('tanggal', tglBesok);
     if(error) return;
 
     const box = document.getElementById('besokBox');
