@@ -275,7 +275,8 @@ function toggleMic(){
   recognition.start();
 }
 function stopMic(){ if(recognition) recognition.stop(); }
-// ============ 10. PENGINGAT PAGI + JADWAL BESOK ============
+</script>
+  // ============ 10. PENGINGAT PAGI + JADWAL BESOK ============
 async function updateBesokDanPengingat(){
   try{
     // Ambil besok punya tanggal
@@ -311,6 +312,6 @@ async function updateBesokDanPengingat(){
 // Panggil dia lepas page load
 setTimeout(updateBesokDanPengingat, 1000);
 <div id="chat">
-</script>
+
 </body>
 </html>
