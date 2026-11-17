@@ -3,74 +3,162 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mavix - Jadwal</title>
+<title>Mavix - Teman Jadwal</title>
 <style>
-body{font-family:Arial;background:#0f172a;color:white;padding:20px;max-width:500px;margin:auto}
-input{width:70%;padding:12px;border-radius:10px;border:none}
-button{padding:12px 18px;border-radius:10px;border:none;background:#22c55e;color:white;font-weight:bold}
-.card{background:#1e293b;padding:15px;border-radius:12px;margin-top:12px}
+body{font-family:Arial;background:#0f172a;color:white;padding:16px;max-width:520px;margin:auto}
+#chat{background:#1e293b;border-radius:16px;padding:14px;min-height:320px;margin-bottom:12px}
+.bubble{padding:10px 12px;border-radius:14px;margin:8px 0;max-width:90%;line-height:1.5}
+.me{background:#22c55e;margin-left:auto;text-align:right}
+.bot{background:#334155}
+.card{background:#0f172a;border:1px solid #475569;padding:10px;border-radius:10px;margin-top:8px}
+input{width:70%;padding:12px;border-radius:12px;border:none}
+button{padding:12px 16px;border-radius:12px;border:none;background:#22c55e;color:white;font-weight:bold}
 small{color:#94a3b8}
 </style>
 </head>
 <body>
+<h2>🤖 Mavix</h2>
+<p><small>Ngobrol aja Bos, kayak chat sama orang. Contoh: "besok ada siapa?" / "jadwal tanggal 24"</small></p>
 
-<h2>🤖 Mavix Jadwal</h2>
-<p><small>Ketik: jadwal tanggal 24 / nama orang</small></p>
+<div id="chat">
+  <div class="bubble bot">Halo Bos! 👋 Aku Mavix. Mau cek jadwal siapa hari ini? Ketik aja santai, misal <b>"tanggal 24 ada siapa?"</b></div>
+</div>
 
-<input id="cari" placeholder="Contoh: jadwal tanggal 24">
-<button onclick="cari()">CARI</button>
-
-<div id="hasil"></div>
+<input id="cari" placeholder="Ketik santai aja Bos...">
+<button onclick="kirim()">KIRIM</button>
 
 <script>
-// === SETTING SUPABASE BOS - JANGAN DIUBAH URL-NYA ===
 const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
-const SUPABASE_KEY = "sb_publishable_lqUhFiFqnXZd6rdRFB7r0w_HD6xCJxM"; 
-// Ambil dari kode lama Bos yang ada tulisan eyJhbGciOi...
+const SUPABASE_KEY = "sb_publishable_lqUhFiFqnXZd6rdRFB7r0w_HD6xCJxM";
 
-async function cari(){
-  const kata = document.getElementById("cari").value.toLowerCase();
-  const box = document.getElementById("hasil");
-  box.innerHTML = "⏳ Lagi nyari di Supabase...";
+let semuaData = [];
 
-  // Ambil dari tabel jadwal
+async function ambilData(){
   const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*", {
     headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
   });
-  const data = await res.json();
-
-  if(!data || data.length === 0){
-    box.innerHTML = "Tabel jadwal kosong / key salah, Bos.";
-    return;
-  }
-
-  // Filter ringan: cocokkan tanggal atau nama
-  let hasil = data.filter(j => {
-    const tgl = (j.tanggal || "").toLowerCase();
-    const nama = (j.nama || "").toLowerCase();
-    // Ambil angka dari ketikan, misal "24"
-    const angka = kata.match(/\d+/);
-    if(angka && tgl.includes(angka[0])) return true;
-    if(kata.includes(nama)) return true;
-    if(kata.includes(tgl)) return true;
-    if(kata === "semua" || kata === "jadwal") return true;
-    return false;
-  });
-
-  if(hasil.length === 0){
-    box.innerHTML = "❌ Nggak ketemu, Bos. Coba ketik: <b>jadwal tanggal 24</b>";
-    return;
-  }
-
-  box.innerHTML = hasil.map(j => `
-    <div class="card">
-      <b>✅ ${j.nama}</b><br>
-      📅 Tanggal: ${j.tanggal}<br>
-      🕐 Jam: ${j.jam}<br>
-      📱 WA: ${j.wa}
-    </div>
-  `).join("");
+  semuaData = await res.json();
+  return semuaData;
 }
+
+function tambahChat(teks, siapa){
+  const chat = document.getElementById("chat");
+  const div = document.createElement("div");
+  div.className = "bubble " + siapa;
+  div.innerHTML = teks;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function formatTanggalIndo(tglStr){
+  // 2026-11-24 -> 24 November 2026
+  try{
+    const d = new Date(tglStr);
+    return d.toLocaleDateString("id-ID", {day:"numeric", month:"long", year:"numeric"});
+  }catch(e){ return tglStr; }
+}
+
+function kartu(j){
+  return `<div class="card">✅ <b>${j.nama}</b><br>📅 ${formatTanggalIndo(j.tanggal)}<br>🕐 Jam ${j.jam || "-"}<br>📱 ${j.wa || ""}</div>`;
+}
+
+async function kirim(){
+  const input = document.getElementById("cari");
+  let kata = input.value.trim();
+  if(!kata) return;
+  tambahChat(kata, "me");
+  input.value = "";
+
+  if(semuaData.length === 0){
+    tambahChat("⏳ Sebentar Bos, aku cek dulu ke Supabase...", "bot");
+    await ambilData();
+  }
+
+  const k = kata.toLowerCase();
+
+  // 1. SAPAAN - Biar nggak kaku
+  if(k.includes("halo") || k.includes("hai") || k.includes("hei") || k === "hi"){
+    tambahChat("Halo juga Bos! 😁 Mau cek jadwal yang mana? Coba ketik <b>'besok ada siapa?'</b> atau <b>'tanggal 24'</b>", "bot");
+    return;
+  }
+  if(k.includes("makasih") || k.includes("thank")){
+    tambahChat("Siap Bos, sama-sama! 🙏 Ada lagi yang mau dicek?", "bot");
+    return;
+  }
+
+  // 2. CARI TANGGAL - Ngerti banyak gaya ketik
+  // "tanggal 24", "24", "tgl 24", "24 november", "besok", "hari ini"
+  let cariTanggal = null;
+  let labelTanggal = "";
+
+  const hariIni = new Date();
+  const besok = new Date(); besok.setDate(hariIni.getDate()+1);
+  const lusa = new Date(); lusa.setDate(hariIni.getDate()+2);
+
+  const fmt = (d) => d.toISOString().slice(0,10); // jadi 2026-11-24
+
+  if(k.includes("hari ini") || k.includes("hariini")){
+    cariTanggal = fmt(hariIni); labelTanggal = "hari ini (" + formatTanggalIndo(cariTanggal) + ")";
+  } else if(k.includes("besok")){
+    cariTanggal = fmt(besok); labelTanggal = "besok (" + formatTanggalIndo(cariTanggal) + ")";
+  } else if(k.includes("lusa")){
+    cariTanggal = fmt(lusa); labelTanggal = "lusa (" + formatTanggalIndo(cariTanggal) + ")";
+  } else {
+    const angka = k.match(/(\d{1,2})/);
+    if(angka){
+      // Cari yang tanggalnya mengandung -24 atau tanggalnya 24
+      // Kita cari di semua data yang akhirannya sama dengan angka itu
+      let hasilAngka = semuaData.filter(j => {
+        const t = j.tanggal || "";
+        // Ambil tanggalnya doang, misal dari 2026-11-24 jadi 24
+        const parts = t.split("-");
+        const tglDoang = parts[2] || "";
+        return tglDoang === angka[1].padStart(2,"0") || tglDoang === angka[1];
+      });
+      if(hasilAngka.length > 0){
+        tambahChat(`Nih Bos, ketemu <b>${hasilAngka.length} jadwal</b> buat tanggal <b>${angka[1]}</b>:<br>${hasilAngka.map(kartu).join("")}<br><small>Mau cek tanggal lain, Bos?</small>`, "bot");
+        return;
+      }
+    }
+  }
+
+  if(cariTanggal){
+    let hasil = semuaData.filter(j => (j.tanggal||"").startsWith(cariTanggal));
+    if(hasil.length === 0){
+      tambahChat(`Wah, buat ${labelTanggal} kayaknya kosong Bos, nggak ada jadwal. 😅 Mau cek tanggal lain?`, "bot");
+    } else {
+      tambahChat(`Ada nih Bos, buat ${labelTanggal} ada <b>${hasil.length} orang</b>:<br>${hasil.map(kartu).join("")}`, "bot");
+    }
+    return;
+  }
+
+  // 3. CARI NAMA - Nggak harus lengkap
+  // Misal ketik "febi" aja tetap ketemu Febianicha
+  let hasilNama = semuaData.filter(j => {
+    const nama = (j.nama||"").toLowerCase();
+    // Pecah ketikan jadi kata-kata, cek satu-satu
+    const potongan = k.split(" ").filter(w => w.length > 2);
+    return potongan.some(p => nama.includes(p));
+  });
+  if(hasilNama.length > 0 && k.length > 2){
+    tambahChat(`Ketemu nih Bos! 👀<br>${hasilNama.map(kartu).join("")}`, "bot");
+    return;
+  }
+
+  // 4. MINTA SEMUA / LIAT SEMUA
+  if(k.includes("semua") || k.includes("jadwal") || k.includes("list") || k.includes("lihat")){
+    tambahChat(`Ini semua jadwal yang ada Bos, total <b>${semuaData.length}</b>:<br>${semuaData.map(kartu).join("")}`, "bot");
+    return;
+  }
+
+  // 5. KALAU BENER-BENER NGGAK NGERTI - Jawab halus, nggak bilang "nggak ketemu" kaku
+  tambahChat(`Hmm, yang itu aku belum nemu Bos. 🤔 Coba ketik gini aja:<br>• <b>"besok ada siapa?"</b><br>• <b>"tanggal 24"</b><br>• <b>"febianicha"</b><br>• <b>"semua jadwal"</b>`, "bot");
+}
+
+// Biar bisa pencet Enter
+document.getElementById("cari").addEventListener("keydown", function(e){
+  if(e.key === "Enter") kirim();
+});
 </script>
 </body>
 </html>
