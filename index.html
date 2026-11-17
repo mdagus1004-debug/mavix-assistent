@@ -97,16 +97,32 @@ function buatLinkWA(nama, nohp){
   if(no.startsWith("0")) no = "62" + no.slice(1);
   return "https://wa.me/" + no + "?text=" + encodeURIComponent("Halo " + nama + ", mau konfirmasi jadwal ya 🙏");
 }
+function buatLinkWA(nama, nohp){
+  let no = String(nohp||"").replace(/[^0-9]/g,"");
+  // Kalau sudah 60 / 62, biarkan. Kalau 0..., cek: 08 = Indonesia, 01 = Malaysia
+  if(no.startsWith("0")){
+    if(no.startsWith("08")) no = "62" + no.slice(1);
+    else no = "60" + no.slice(1);
+  }
+  return "https://wa.me/" + no + "?text=" + encodeURIComponent("Halo " + nama + ", mau konfirmasi jadwal ya 🙏");
+}
+
 function kartu(j){
   let wa = "", call = "";
-  if(j.nohp){
-    wa = `<a class="btn-wa" href="${buatLinkWA(j.nama, j.nohp)}" target="_blank">💬 WA ${j.nama}</a>`;
-    let no = j.nohp.replace(/[^0-9]/g,""); if(no.startsWith("0")) no = "62"+no.slice(1);
+  // PAKAI j.wa DULU, BARU j.nohp BIAR DUA-DUANYA JALAN
+  let nomor = j.wa || j.nohp || "";
+  if(nomor){
+    wa = `<a class="btn-wa" href="${buatLinkWA(j.nama, nomor)}" target="_blank">📱 WA ${j.nama}</a>`;
+    let no = String(nomor).replace(/[^0-9]/g,"");
+    if(no.startsWith("0")){
+      if(no.startsWith("08")) no = "62"+no.slice(1);
+      else no = "60"+no.slice(1);
+    }
     call = `<a class="btn-call" href="tel:+${no}">📞 Telpon</a>`;
   }
-  return `<div class="kartu"><b>${j.nama}</b><br>📅 ${formatIndo(j.tanggal)}<br>🕐 Jam ${j.jam||"-"}<br>📍 ${j.lokasi||"-"}<br>${wa}${call}</div>`;
+  return `<div class="kartu"><b>${j.nama}</b><br>📅 ${formatIndo(j.tanggal)}<br>🕐 Jam ${j.jam||"-"}<br>📍 ${j.lokasi||"-"}<br>${wa} ${call}</div>`;
 }
-function tampilList(list, judul){
+  function tampilList(list, judul){
   if(list.length===0) return "Kosong Bos 😅";
   return judul + list.map(j=>kartu(j)).join("");
 }
