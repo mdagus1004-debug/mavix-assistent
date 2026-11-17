@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MAVIX - Asisten Suara</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a; color: white;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: 100vh; padding: 20px; text-align: center;
+    }
+    .orb {
+      width: 150px; height: 150px;
+      background: radial-gradient(circle, #3b82f6, #1e3a8a);
+      border-radius: 50%; margin-bottom: 30px;
+      box-shadow: 0 0 30px #3b82f6;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 60px; transition: all 0.3s ease;
+    }
+    .orb.mendengar {
+      background: radial-gradient(circle, #ef4444, #7f1d1d);
+      box-shadow: 0 0 50px #ef4444;
+      transform: scale(1.1);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { box-shadow: 0 0 0 30px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    h1 { font-size: 24px; margin-bottom: 10px; color: #60a5fa; }
+    p { color: #94a3b8; font-size: 14px; margin-bottom: 30px; }
+    
+    .chat-box {
+      width: 100%; max-width: 400px; background: #1e293b;
+      padding: 15px; border-radius: 10px; margin-bottom: 20px;
+      min-height: 100px; text-align: left; font-size: 14px;
+    }
+    .chat-user { color: #fbbf24; margin-bottom: 10px; }
+    .chat-bot { color: #38bdf8; }
+    
+    button {
+      padding: 15px 30px; font-size: 16px; font-weight: bold;
+      background: #3b82f6; color: white; border: none;
+      border-radius: 30px; cursor: pointer; transition: 0.3s;
+    }
+    button:hover { background: #2563eb; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+  <div class="orb" id="orb">🤖</div>
+  <h1>MAVIX Assistant</h1>
+  <p id="statusText">Tekan tombol, lalu bicaralah...</p>
+
+  <div class="chat-box" id="chatBox" style="display: none;">
+    <div id="userText" class="chat-user"></div>
+    <div id="botText" class="chat-bot"></div>
+  </div>
+
+  <button id="btnMulai" onclick="mulaiDengar()">🎤 Mulai Bicara</button>
+
+  <!-- Script Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  
+  <script>
+    // ================= KONFIGURASI SUPABASE =================
+    const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_w66savQhKkIR0CBP4C24yQ_4U7zprY7"; 
+    const supabaseClient = window.supabase?.createClient
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    // ================= VARIABEL & FUNGSI DASAR =================
+    const orb = document.getElementById('orb');
+    const btnMulai = document.getElementById('btnMulai');
+    const chatBox = document.getElementById('chatBox');
+    const userText = document.getElementById('userText');
+    const botText = document.getElementById('botText');
+    const statusText = document.getElementById('statusText');
+    
+    // Deteksi browser Chrome/Edge/Android
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'id-ID'; // Bahasa Indonesia
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+    } else {
+      btnMulai.disabled = true;
+      btnMulai.innerText = "Fitur tidak didukung";
+      statusText.innerText = "Browser ini tidak mendukung pengenalan suara. Coba Chrome atau Edge.";
+    }
+
+    function tanggalLokal() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // ================= FUNGSI BICARA (TEXT TO SPEECH) =================
+    function robotBicara(teks) {
+      botText.innerText = teks;
+      chatBox.style.display = 'block';
+
+      const selesaiBicara = () => {
+        orb.innerText = "🤖"; 
+        btnMulai.disabled = false;
+        btnMulai.innerText = "🎤 Mulai Bicara";
+      };
+
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+        selesaiBicara();
+        return;
+      }
+
+      const suara = new SpeechSynthesisUtterance(teks);
+      suara.lang = 'id-ID';
+      suara.rate = 1.0;
+      suara.onstart = () => { orb.innerText = "🗣️"; };
+      suara.onend = selesaiBicara;
+      suara.onerror = (event) => {
+        console.error("Gagal memutar suara:", event.error);
+        selesaiBicara();
+      };
+
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(suara);
+      } catch (error) {
+        console.error("Gagal memutar suara:", error);
+        selesaiBicara();
+      }
+    }
+
+    // ================= FUNGSI MENDENGAR (SPEECH TO TEXT) =================
+    function mulaiDengar() {
+      if (!recognition) return;
+      
+      btnMulai.disabled = true;
+      btnMulai.innerText = "Mendengarkan...";
+      orb.classList.add('mendengar');
+      orb.innerText = "👂";
+      
+      try {
+        recognition.start();
+      } catch (error) {
+        console.error("Gagal memulai pengenalan suara:", error);
+        orb.classList.remove('mendengar');
+        robotBicara("Maaf, fitur mendengar tidak dapat dimulai. Coba lagi.");
+      }
+    }
+
+    if (recognition) {
+      recognition.onresult = async function(event) {
+        const perintah = event.results?.[0]?.[0]?.transcript?.trim().toLowerCase();
+        if (!perintah) {
+          orb.classList.remove('mendengar');
+          robotBicara("Maaf, saya tidak menangkap perintah Anda. Coba lagi.");
+          return;
+        }
+
+        userText.innerText = "Anda: " + perintah;
+        orb.classList.remove('mendengar');
+        orb.innerText = "⚙️";
+        btnMulai.innerText = "Memproses...";
+
+        try {
+          await prosesPerintah(perintah);
+        } catch (error) {
+          console.error("Gagal memproses perintah:", error);
+          robotBicara("Maaf, terjadi kesalahan saat memproses perintah. Silakan coba lagi.");
+        }
+      };
+
+      recognition.onerror = function(event) {
+        console.error("Pengenalan suara gagal:", event.error);
+        orb.classList.remove('mendengar');
+        const pesan = event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? "Izin mikrofon ditolak. Izinkan akses mikrofon, lalu coba lagi."
+          : "Maaf, saya tidak mendengar suara Anda dengan jelas. Coba lagi.";
+        robotBicara(pesan);
+      };
+
+      recognition.onend = function() {
+        if (btnMulai.innerText === "Mendengarkan...") {
+          orb.classList.remove('mendengar');
+          orb.innerText = "🤖";
+          btnMulai.disabled = false;
+          btnMulai.innerText = "🎤 Mulai Bicara";
+        }
+      };
+    }
+
+    async function ambilJadwal(tanggal) {
+      if (!supabaseClient) {
+        console.error("Library Supabase tidak tersedia.");
+        robotBicara("Maaf, layanan jadwal tidak tersedia saat ini.");
+        return null;
+      }
+
+      try {
+        const { data, error } = await supabaseClient
+          .from('klien')
+          .select('nama,jam,keperluan')
+          .eq('tanggal_pulang', tanggal)
+          .neq('status', 'Selesai');
+
+        if (error) throw error;
+        return data ?? [];
+      } catch (error) {
+        console.error("Gagal mengambil jadwal:", error);
+        robotBicara("Maaf, jadwal tidak dapat diambil. Periksa koneksi atau akses data.");
+        return null;
+      }
+    }
+
+    // ================= LOGIKA OTAK ROBOT =================
+    async function prosesPerintah(teks) {
+      // 1. Logika Jadwal Hari Ini
+      if (teks.includes("hari ini") || teks.includes("jadwal hari ini")) {
+        const hariIni = tanggalLokal();
+        const data = await ambilJadwal(hariIni);
+        if (data === null) return;
+        
+        if (data.length === 0) {
+          return robotBicara("Hari ini tidak ada jadwal klien, Bos.");
+        }
+        
+        let balasan = `Hari ini ada ${data.length} jadwal. `;
+        data.forEach((k, i) => {
+          let jam = k.jam ? `jam ${k.jam}` : "";
+          balasan += `Klien ${i+1}, ${k.nama}, ${jam}, urusan ${k.keperluan}. `;
+        });
+        return robotBicara(balasan);
+      }
+      
+      // 2. Logika Besok
+      else if (teks.includes("besok")) {
+        const besok = new Date();
+        besok.setDate(besok.getDate() + 1);
+        const tglBesok = `${besok.getFullYear()}-${String(besok.getMonth() + 1).padStart(2, '0')}-${String(besok.getDate()).padStart(2, '0')}`;
+        
+        const data = await ambilJadwal(tglBesok);
+        if (data === null) return;
+        
+        if (data.length === 0) {
+          return robotBicara("Besok tidak ada jadwal klien, Bos.");
+        }
+        
+        let balasan = `Besok ada ${data.length} jadwal. `;
+        data.forEach((k, i) => {
+          balasan += `${k.nama} urusan ${k.keperluan}. `;
+        });
+        return robotBicara(balasan);
+      }
+
+      // 3. Sapaan
+      else if (teks.includes("halo") || teks.includes("hai") || teks.includes("pagi")) {
+        return robotBicara("Halo Bos Hafis! Ada yang bisa saya bantu?");
+      }
+
+// 3.5 Logika Pencarian Nama Klien (Analisis Database)
+else if (teks.includes("cari") || teks.includes("siapa") || teks.includes("klien")) {
+  robotBicara("Sebentar, saya carikan data kliennya.");
+  
+  // Ambil semua data klien (maksimal 50 terbaru)
+  const { data } = await supabaseClient.from('klien').select('*').order('tanggal_pulang', { ascending: false }).limit(50);
+  
+  if (!data || data.length === 0) {
+      return robotBicara("Database kalender pintar masih kosong, Bos.");
+  }
+
+  // Cari nama yang cocok dengan ucapan Anda
+  const kataKunci = teks.replace("cari", "").replace("siapa", "").replace("klien", "").trim();
+  const hasilCari = data.filter(k => k.nama.toLowerCase().includes(kataKunci) || k.keperluan.toLowerCase().includes(kataKunci));
+
+  if (hasilCari.length === 0) {
+      return robotBicara(`Maaf Bos, saya tidak menemukan data klien dengan nama ${kataKunci}.`);
+  }
+
+  // Susun jawaban
+  let balasan = `Saya menemukan ${hasilCari.length} data. `;
+  hasilCari.slice(0, 3).forEach((k, i) => {
+      balasan += `Klien ${k.nama}, urusan ${k.keperluan}, pada tanggal ${k.tanggal_pulang}. `;
+  });
+  
+  return robotBicara(balasan);
+}
+        
+     // 4. Logika Ngobrol via Token Harbor (Model Gratis)
+else {
+  robotBicara("Sebentar Bos, saya pikirkan dulu.");
+  
+  try {
+      // URL API SESUAI DOKUMENTASI TOKEN HARBOR
+      const urlAPI = "https://tokenharbor.ai/v1/chat/completions"; 
+      
+      // PASTE TOKEN thk_live_... ANDA DI SINI
+      const API_KEY = "thk_live_M3JN0EX7AAi_WQnPTqVCITQHX3N5hRG8m7Kb391M4Rx0llilVwT0EEzBdLG80J81"; 
+
+      const respon = await fetch(urlAPI, {
+          method: 'POST',
+          headers: {
+              'Authorization': `Bearer ${API_KEY}`,
+              'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+              // MENGGUNAKAN MODEL GRATIS DARI SCREENSHOT ANDA
+              model: "deepseek-v4.1-flash:free", 
+              messages: [
+                  { role: "system", content: "Anda adalah MAVIX, asisten cerdas milik Bos Hafis. Jawablah dengan singkat dan ramah dalam bahasa Indonesia." },
+                  { role: "user", content: teks }
+              ]
+          })
+      });
+
+      const hasil = await respon.json();
+      
+      // Jika ada error dari API (misal token salah)
+      if (hasil.error) {
+          console.error("Error dari Harbor:", hasil.error);
+          return robotBicara("API Key saya sepertinya salah atau model tidak tersedia, Bos.");
+      }
+
+      // Ambil jawaban dari AI
+      const jawabanAI = hasil.choices[0].message.content;
+      robotBicara(jawabanAI);
+
+  } catch (error) {
+      console.error(error);
+      robotBicara("Maaf Bos, koneksi ke server AI sedang terganggu.");
+   }
+ }
+}
+  </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MAVIX - Asisten Suara</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a; color: white;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: 100vh; padding: 20px; text-align: center;
+    }
+    .orb {
+      width: 150px; height: 150px;
+      background: radial-gradient(circle, #3b82f6, #1e3a8a);
+      border-radius: 50%; margin-bottom: 30px;
+      box-shadow: 0 0 30px #3b82f6;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 60px; transition: all 0.3s ease;
+    }
+    .orb.mendengar {
+      background: radial-gradient(circle, #ef4444, #7f1d1d);
+      box-shadow: 0 0 50px #ef4444;
+      transform: scale(1.1);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { box-shadow: 0 0 0 30px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    h1 { font-size: 24px; margin-bottom: 10px; color: #60a5fa; }
+    p { color: #94a3b8; font-size: 14px; margin-bottom: 30px; }
+    
+    .chat-box {
+      width: 100%; max-width: 400px; background: #1e293b;
+      padding: 15px; border-radius: 10px; margin-bottom: 20px;
+      min-height: 100px; text-align: left; font-size: 14px;
+    }
+    .chat-user { color: #fbbf24; margin-bottom: 10px; }
+    .chat-bot { color: #38bdf8; }
+    
+    button {
+      padding: 15px 30px; font-size: 16px; font-weight: bold;
+      background: #3b82f6; color: white; border: none;
+      border-radius: 30px; cursor: pointer; transition: 0.3s;
+    }
+    button:hover { background: #2563eb; }
+    button:disabled { background: #475569; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+  <div class="orb" id="orb">🤖</div>
+  <h1>MAVIX Assistant</h1>
+  <p id="statusText">Tekan tombol, lalu bicaralah...</p>
+
+  <div class="chat-box" id="chatBox" style="display: none;">
+    <div id="userText" class="chat-user"></div>
+    <div id="botText" class="chat-bot"></div>
+  </div>
+
+  <button id="btnMulai" onclick="mulaiDengar()">🎤 Mulai Bicara</button>
+
+  <!-- Script Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  
+  <script>
+    // ================= KONFIGURASI SUPABASE =================
+    const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_w66savQhKkIR0CBP4C24yQ_4U7zprY7"; 
+    const supabaseClient = window.supabase?.createClient
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    // ================= VARIABEL & FUNGSI DASAR =================
+    const orb = document.getElementById('orb');
+    const btnMulai = document.getElementById('btnMulai');
+    const chatBox = document.getElementById('chatBox');
+    const userText = document.getElementById('userText');
+    const botText = document.getElementById('botText');
+    const statusText = document.getElementById('statusText');
+    
+    // Deteksi browser Chrome/Edge/Android
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'id-ID'; // Bahasa Indonesia
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+    } else {
+      btnMulai.disabled = true;
+      btnMulai.innerText = "Fitur tidak didukung";
+      statusText.innerText = "Browser ini tidak mendukung pengenalan suara. Coba Chrome atau Edge.";
+    }
+
+    function tanggalLokal() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    // ================= FUNGSI BICARA (TEXT TO SPEECH) =================
+    function robotBicara(teks) {
+      botText.innerText = teks;
+      chatBox.style.display = 'block';
+
+      const selesaiBicara = () => {
+        orb.innerText = "🤖"; 
+        btnMulai.disabled = false;
+        btnMulai.innerText = "🎤 Mulai Bicara";
+      };
+
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+        selesaiBicara();
+        return;
+      }
+
+      const suara = new SpeechSynthesisUtterance(teks);
+      suara.lang = 'id-ID';
+      suara.rate = 1.0;
+      suara.onstart = () => { orb.innerText = "🗣️"; };
+      suara.onend = selesaiBicara;
+      suara.onerror = (event) => {
+        console.error("Gagal memutar suara:", event.error);
+        selesaiBicara();
+      };
+
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(suara);
+      } catch (error) {
+        console.error("Gagal memutar suara:", error);
+        selesaiBicara();
+      }
+    }
+
+    // ================= FUNGSI MENDENGAR (SPEECH TO TEXT) =================
+    function mulaiDengar() {
+      if (!recognition) return;
+      
+      btnMulai.disabled = true;
+      btnMulai.innerText = "Mendengarkan...";
+      orb.classList.add('mendengar');
+      orb.innerText = "👂";
+      
+      try {
+        recognition.start();
+      } catch (error) {
+        console.error("Gagal memulai pengenalan suara:", error);
+        orb.classList.remove('mendengar');
+        robotBicara("Maaf, fitur mendengar tidak dapat dimulai. Coba lagi.");
+      }
+    }
+
+    if (recognition) {
+      recognition.onresult = async function(event) {
+        const perintah = event.results?.[0]?.[0]?.transcript?.trim().toLowerCase();
+        if (!perintah) {
+          orb.classList.remove('mendengar');
+          robotBicara("Maaf, saya tidak menangkap perintah Anda. Coba lagi.");
+          return;
+        }
+
+        userText.innerText = "Anda: " + perintah;
+        orb.classList.remove('mendengar');
+        orb.innerText = "⚙️";
+        btnMulai.innerText = "Memproses...";
+
+        try {
+          await prosesPerintah(perintah);
+        } catch (error) {
+          console.error("Gagal memproses perintah:", error);
+          robotBicara("Maaf, terjadi kesalahan saat memproses perintah. Silakan coba lagi.");
+        }
+      };
+
+      recognition.onerror = function(event) {
+        console.error("Pengenalan suara gagal:", event.error);
+        orb.classList.remove('mendengar');
+        const pesan = event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? "Izin mikrofon ditolak. Izinkan akses mikrofon, lalu coba lagi."
+          : "Maaf, saya tidak mendengar suara Anda dengan jelas. Coba lagi.";
+        robotBicara(pesan);
+      };
+
+      recognition.onend = function() {
+        if (btnMulai.innerText === "Mendengarkan...") {
+          orb.classList.remove('mendengar');
+          orb.innerText = "🤖";
+          btnMulai.disabled = false;
+          btnMulai.innerText = "🎤 Mulai Bicara";
+        }
+      };
+    }
+
+    async function ambilJadwal(tanggal) {
+      if (!supabaseClient) {
+        console.error("Library Supabase tidak tersedia.");
+        robotBicara("Maaf, layanan jadwal tidak tersedia saat ini.");
+        return null;
+      }
+
+      try {
+        const { data, error } = await supabaseClient
+          .from('klien')
+          .select('nama,jam,keperluan')
+          .eq('tanggal_pulang', tanggal)
+          .neq('status', 'Selesai');
+
+        if (error) throw error;
+        return data ?? [];
+      } catch (error) {
+        console.error("Gagal mengambil jadwal:", error);
+        robotBicara("Maaf, jadwal tidak dapat diambil. Periksa koneksi atau akses data.");
+        return null;
+      }
+    }
+
+    // ================= LOGIKA OTAK ROBOT =================
+    async function prosesPerintah(teks) {
+      // 1. Logika Jadwal Hari Ini
+      if (teks.includes("hari ini") || teks.includes("jadwal hari ini")) {
+        const hariIni = tanggalLokal();
+        const data = await ambilJadwal(hariIni);
+        if (data === null) return;
+        
+        if (data.length === 0) {
+          return robotBicara("Hari ini tidak ada jadwal klien, Bos.");
+        }
+        
+        let balasan = `Hari ini ada ${data.length} jadwal. `;
+        data.forEach((k, i) => {
+          let jam = k.jam ? `jam ${k.jam}` : "";
+          balasan += `Klien ${i+1}, ${k.nama}, ${jam}, urusan ${k.keperluan}. `;
+        });
+        return robotBicara(balasan);
+      }
+      
+      // 2. Logika Besok
+      else if (teks.includes("besok")) {
+        const besok = new Date();
+        besok.setDate(besok.getDate() + 1);
+        const tglBesok = `${besok.getFullYear()}-${String(besok.getMonth() + 1).padStart(2, '0')}-${String(besok.getDate()).padStart(2, '0')}`;
+        
+        const data = await ambilJadwal(tglBesok);
+        if (data === null) return;
+        
+        if (data.length === 0) {
+          return robotBicara("Besok tidak ada jadwal klien, Bos.");
+        }
+        
+        let balasan = `Besok ada ${data.length} jadwal. `;
+        data.forEach((k, i) => {
+          balasan += `${k.nama} urusan ${k.keperluan}. `;
+        });
+        return robotBicara(balasan);
+      }
+
+      // 3. Sapaan
+      else if (teks.includes("halo") || teks.includes("hai") || teks.includes("pagi")) {
+        return robotBicara("Halo Bos Hafis! Ada yang bisa saya bantu?");
+      }
+
+// 3.5 Logika Pencarian Nama Klien (Analisis Database)
+else if (teks.includes("cari") || teks.includes("siapa") || teks.includes("klien")) {
+  robotBicara("Sebentar, saya carikan data kliennya.");
+  
+  // Ambil semua data klien (maksimal 50 terbaru)
+  const { data } = await supabaseClient.from('klien').select('*').order('tanggal_pulang', { ascending: false }).limit(50);
+  
+  if (!data || data.length === 0) {
+      return robotBicara("Database kalender pintar masih kosong, Bos.");
+  }
+
+  // Cari nama yang cocok dengan ucapan Anda
+  const kataKunci = teks.replace("cari", "").replace("siapa", "").replace("klien", "").trim();
+  const hasilCari = data.filter(k => k.nama.toLowerCase().includes(kataKunci) || k.keperluan.toLowerCase().includes(kataKunci));
+
+  if (hasilCari.length === 0) {
+      return robotBicara(`Maaf Bos, saya tidak menemukan data klien dengan nama ${kataKunci}.`);
+  }
+
+  // Susun jawaban
+  let balasan = `Saya menemukan ${hasilCari.length} data. `;
+  hasilCari.slice(0, 3).forEach((k, i) => {
+      balasan += `Klien ${k.nama}, urusan ${k.keperluan}, pada tanggal ${k.tanggal_pulang}. `;
+  });
+  
+  return robotBicara(balasan);
+}
+        
+     // 4. Logika Ngobrol via Token Harbor (Model Gratis)
+else {
+  robotBicara("Sebentar Bos, saya pikirkan dulu.");
+  
+  try {
+      // URL API SESUAI DOKUMENTASI TOKEN HARBOR
+      const urlAPI = "https://tokenharbor.ai/v1/chat/completions"; 
+      
+      // PASTE TOKEN thk_live_... ANDA DI SINI
+      const API_KEY = "thk_live_M3JN0EX7AAi_WQnPTqVCITQHX3N5hRG8m7Kb391M4Rx0llilVwT0EEzBdLG80J81"; 
+
+      const respon = await fetch(urlAPI, {
+          method: 'POST',
+          headers: {
+              'Authorization': `Bearer ${API_KEY}`,
+              'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+              // MENGGUNAKAN MODEL GRATIS DARI SCREENSHOT ANDA
+              model: "deepseek-v4.1-flash:free", 
+              messages: [
+                  { role: "system", content: "Anda adalah MAVIX, asisten cerdas milik Bos Hafis. Jawablah dengan singkat dan ramah dalam bahasa Indonesia." },
+                  { role: "user", content: teks }
+              ]
+          })
+      });
+
+      const hasil = await respon.json();
+      
+      // Jika ada error dari API (misal token salah)
+      if (hasil.error) {
+          console.error("Error dari Harbor:", hasil.error);
+          return robotBicara("API Key saya sepertinya salah atau model tidak tersedia, Bos.");
+      }
+
+      // Ambil jawaban dari AI
+      const jawabanAI = hasil.choices[0].message.content;
+      robotBicara(jawabanAI);
+
+  } catch (error) {
+      console.error(error);
+      robotBicara("Maaf Bos, koneksi ke server AI sedang terganggu.");
+   }
+ }
+}
+  </script>
+</body>
+</html>
