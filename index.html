@@ -128,6 +128,7 @@ window.tambahChat = function(teks, siapa){
   setTimeout(() => { div.style.opacity = "0"; setTimeout(() => { if(div.parentNode) div.remove(); }, 500); }, 180000);
 }
 function bicara(teks){
+  teks = teks.split("jadwal").join("jad wal");
   if(!("speechSynthesis" in window)) return;
   teks = String(teks || "")
     .replace(/jadwal/gi, "jad wal")
