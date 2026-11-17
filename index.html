@@ -93,18 +93,13 @@ function formatIndo(tgl){
   const p = tgl.split("-"); return p[2] + " " + bln[parseInt(p[1])-1] + " " + p[0];
 }
 function buatLinkWA(nama, nohp){
-  let no = (nohp||"").replace(/[^0-9]/g,"");
-  if(no.startsWith("0")) no = "62" + no.slice(1);
-  return "https://wa.me/" + no + "?text=" + encodeURIComponent("Halo " + nama + ", mau konfirmasi jadwal ya 🙏");
-}
-function buatLinkWA(nama, nohp){
   let no = String(nohp||"").replace(/[^0-9]/g,"");
   // Kalau sudah 60 / 62, biarkan. Kalau 0..., cek: 08 = Indonesia, 01 = Malaysia
   if(no.startsWith("0")){
     if(no.startsWith("08")) no = "62" + no.slice(1);
     else no = "60" + no.slice(1);
   }
-  return "https://wa.me/" + no + "?text=" + encodeURIComponent("Halo " + nama + ", mau konfirmasi jadwal ya 🙏");
+  return "https://wa.me/" + no;
 }
 
 function kartu(j){
