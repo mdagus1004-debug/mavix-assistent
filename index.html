@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mavix Bos - Asisten Jadwal</title>
+<title>Mavix- Asisten Jadwal</title>
 <link rel="icon" href="mavix-icon192x192.png">
 <link rel="apple-touch-icon" href="mavix-icon512x512.png">
 <link rel="manifest" href="manifest.json">
@@ -48,14 +48,14 @@
     <p>Asisten Pintar • Online</p>
   </div>
 </div>
-<p class="sub">Ngomong aja Bos, nggak usah ngetik - hilang sendiri 3 menit</p>
+
 
 <div id="besokBox" style="background:#FFF3CD; color:#111; border:1px solid #FFC107; padding:10px; border-radius:10px; margin:10px 0; font-size:14px;">
   ⏳ Memuat jadwal besok...
 </div>
 
 <div id="chat">
-  <div class="bubble bot">Halo Bos! 😁 Mau cek jadwal apa? Coba ngomong <b>"tanggal 24"</b> atau <b>"senin depan siapa?"</b></div>
+  <div class="bubble bot">Halo Bos! 😁 Mau cek jadwal apa?</div>
 </div>
 
 <div class="row">
@@ -245,7 +245,7 @@ async function updateBesokDanPengingat(){
     const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*&tanggal=eq."+tglBesok, { headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
     const data = await res.json();
     const box = document.getElementById('besokBox');
-    if(!data || data.length === 0){ box.innerHTML = "📅 <b>BESOK (" + tglBesok + "):</b> Kosong Bos, boleh rehat sikit. 😎"; return; }
+    if(!data || data.length === 0){ box.innerHTML = "📅 <b>BESOK (" + tglBesok + "):</b> Kosong Bos. 😎"; return; }
     let list = data.map(d => {
       let nama = d.nama || d.nama_klien || 'Klien';
       let jam = d.jam || '-';
