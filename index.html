@@ -122,7 +122,7 @@ window.tambahChat = function(teks, siapa){
   while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
   chat.scrollTop = 0;
   if(siapa === "bot"){
-    let bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|📋|⚠️|👀|😅|😁|🎉|🙏/g,"");
+    let bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|💬|⚠️|📞|😁|🎉|📋|📌|✨/g,"").replace(/WA/gi,"").replace(/0\d[\d\s\-]{7,}/g,"");
     bicara(bersih);
   }
   setTimeout(() => { div.style.opacity = "0"; setTimeout(() => { if(div.parentNode) div.remove(); }, 500); }, 180000);
