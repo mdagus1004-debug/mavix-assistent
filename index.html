@@ -42,7 +42,13 @@ button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12p
 <h2>🤖 Mavix Bos</h2>
 <p class="sub">Ngomong aja Bos, nggak usah ngetik - hilang sendiri 3 menit</p>
 
+<!-- KOTAK BESOK -->
+<div id="besokBox" style="background:#FFF3CD; border:1px solid #FFC107; padding:10px; border-radius:10px; margin:10px; font-size:14px;">
+  ⏳ Memuat jadwal besok...
+</div>
+
 <div id="chat">
+  <div id="chat">
   <div class="bubble bot">Halo Bos! 😁 Mau cek jadwal apa? Coba ngomong <b>"tanggal 24"</b> atau <b>"senin depan siapa?"</b></div>
 </div>
 
@@ -269,6 +275,42 @@ function toggleMic(){
   recognition.start();
 }
 function stopMic(){ if(recognition) recognition.stop(); }
+// ============ 10. PENGINGAT PAGI + JADWAL BESOK ============
+async function updateBesokDanPengingat(){
+  try{
+    // Ambil besok punya tanggal
+    const besok = new Date();
+    besok.setDate(besok.getDate() + 1);
+    const tglBesok = besok.toISOString().slice(0,10); // YYYY-MM-DD
+
+    // Ambil data dari Supabase - ikut nama table Bos yang lama
+    const { data, error } = await supabase.from('jadwal').select('*').eq('tanggal', tglBesok);
+    if(error) return;
+
+    const box = document.getElementById('besokBox');
+    if(!data || data.length === 0){
+      box.innerHTML = "📅 <b>BESOK (" + tglBesok + "):</b> Kosong Bos, boleh rehat sikit. 😎";
+      return;
+    }
+
+    let list = data.map(d => "• " + (d.nama || d.nama_klien || 'Klien') + " jam " + (d.jam || '-')).join('<br>');
+    box.innerHTML = "📅 <b>BESOK (" + tglBesok + "): " + data.length + " Klien</b><br>" + list;
+
+    // PENGINGAT PAGI - Kalau buka pagi, robot terus cakap
+    const jamSkrg = new Date().getHours();
+    if(jamSkrg < 12){
+      setTimeout(()=>{
+        const pesan = "BEEP BOOP... LAPORAN PAGI BOS. BESOK ADA " + data.length + " JADWAL. SIAPKAN AWAL-AWAL YA BOS. BEEP.";
+        // Kalau Bos dah ada fungsi ngomong, dia akan bunyi. Kalau takde, dia jadi chat je
+        if(typeof ngomong === 'function') ngomong(pesan);
+      }, 1500);
+    }
+  }catch(e){ console.log("Besok skip dulu", e); }
+}
+
+// Panggil dia lepas page load
+setTimeout(updateBesokDanPengingat, 1000);
+<div id="chat">
 </script>
 </body>
 </html>
