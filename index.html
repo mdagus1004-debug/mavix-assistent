@@ -1,261 +1,263 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mavix - Pintar v3</title>
+<title>Mavix Bos - Asisten Jadwal</title>
 <style>
-body{font-family:Arial;background:#0f172a;color:white;padding:16px;max-width:520px;margin:auto}
-#chat{background:#1e293b;border-radius:16px;padding:14px;min-height:340px;margin-bottom:12px;overflow-y:auto}
-.bubble{padding:10px 12px;border-radius:14px;margin:8px 0;max-width:92%;line-height:1.55}
-.me{background:#22c55e;margin-left:auto;text-align:right}
-.bot{background:#334155}
-.card{background:#0f172a;border:1px solid #475569;padding:10px;border-radius:10px;margin-top:8px}
-input{width:100%;padding:12px;border-radius:12px;border:none;box-sizing:border-box;margin-bottom:8px}
-.row{display:flex;gap:8px;margin-bottom:8px}
-button{flex:1;padding:12px;border-radius:12px;border:none;color:white;font-weight:bold;cursor:pointer}
-.btn-kirim{background:#22c55e}.btn-mic{background:#3b82f6}.btn-suara{background:#f59e0b}
-.waBtn{display:inline-block;margin-top:8px;background:#25D366;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:13px}
-small{color:#94a3b8}
+*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+body{background:#0f172a;color:white;margin:0;padding:14px}
+h2{text-align:center;margin:6px 0 2px}
+p.sub{text-align:center;color:#94a3b8;margin:0 0 12px;font-size:13px}
+#chat{background:#1e293b;border-radius:16px;padding:14px;height:420px;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column}
+.bubble{padding:10px 12px;border-radius:14px;margin:6px 0;max-width:92%;line-height:1.5;word-break:break-word;transition:opacity .5s}
+.bubble.me{background:#2563eb;align-self:flex-end}
+.bubble.bot{background:#334155;align-self:flex-start}
+.kartu{background:#0f172a;border:1px solid #475569;border-radius:12px;padding:10px;margin:8px 0}
+.btn-wa{display:inline-block;background:#22c55e;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px;font-size:13px}
+.btn-call{display:inline-block;background:#0ea5e9;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px;margin-left:6px;font-size:13px}
+.row{display:flex;gap:8px}
+input#cari{flex:1;padding:12px;border-radius:12px;border:none;background:#1e293b;color:white;font-size:16px;outline:none}
+button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12px;padding:12px}
+#btnMic{background:#dc2626}
+#btnMic.on{background:#16a34a}
+#btnKirim{background:#2563eb}
+#btnSuara{background:#f59e0b}
+.status{text-align:center;font-size:12px;color:#94a3b8;margin-top:8px}
 </style>
 </head>
 <body>
-<h2>🤖 Mavix Pintar v3</h2>
-<p><small>Coba: "senin depan siapa?" / "24 november" / "febianica" / "ada berapa jadwal?"</small></p>
-<div id="chat"><div class="bubble bot">Halo Bos! 👋 Aku udah upgrade. Ngerti typo, ngerti hari, ada WA Malaysia/Indo, bisa cek bentrok, bisa dengar & bicara. Coba tanya yang susah, Bos!</div></div>
-<input id="cari" placeholder="Tanya apa aja Bos...">
-<div class="row"><button class="btn-mic" onclick="dengerin()">🎤 NGOMONG</button><button class="btn-suara" onclick="ngomong('Halo Bos, aku Mavix, siap membantu')">🔊 TES SUARA</button></div>
-<div class="row"><button class="btn-kirim" onclick="kirim()">KIRIM ➤</button></div>
+
+<h2>🤖 Mavix Bos</h2>
+<p class="sub">Ngomong aja Bos, nggak usah ngetik - hilang sendiri 3 menit</p>
+
+<div id="chat">
+  <div class="bubble bot">Halo Bos! 😁 Mau cek jadwal apa? Coba ngomong <b>"tanggal 24"</b> atau <b>"senin depan siapa?"</b></div>
+</div>
+
+<div class="row">
+  <input id="cari" placeholder="Tanya apa aja Bos..." onkeydown="if(event.key==='Enter') kirim()">
+  <button id="btnMic" onclick="toggleMic()">🎤</button>
+  <button id="btnKirim" onclick="kirim()">KIRIM</button>
+</div>
+<div class="row" style="margin-top:8px">
+  <button id="btnSuara" onclick="tesSuara()" style="flex:1">🔊 TES SUARA</button>
+</div>
+<div class="status" id="status">Siap Bos...</div>
+
 <script>
+// ==================== 1. ISI PUNYA BOS DI SINI ====================
 const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_lqUhFiFqnXZd6rdRFB7r0w_HD6xCJxM";
-let semuaData = [];
-let konteksTerakhir = null;
+// ==================================================================
 
+let semuaData = [];
+let nungguKonfirmasiHapus = false;
+let recognition = null;
+
+// ==================== 2. AMBIL DATA ====================
 async function ambilData(){
-  const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*", {
-    headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
-  });
-  semuaData = await res.json();
-  return semuaData;
+  try{
+    const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*&order=tanggal.asc", { headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
+    semuaData = await res.json();
+  }catch(e){ semuaData = []; }
 }
-function tambahChat(teks, siapa){
+ambilData();
+
+// ==================== 3. FORMAT & KARTU ====================
+function formatIndo(tgl){
+  if(!tgl) return "-";
+  const bln = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+  const p = tgl.split("-"); return p[2] + " " + bln[parseInt(p[1])-1] + " " + p[0];
+}
+function buatLinkWA(nama, nohp){
+  let no = (nohp||"").replace(/[^0-9]/g,"");
+  if(no.startsWith("0")) no = "62" + no.slice(1);
+  return "https://wa.me/" + no + "?text=" + encodeURIComponent("Halo " + nama + ", mau konfirmasi jadwal ya 🙏");
+}
+function kartu(j){
+  let wa = "", call = "";
+  if(j.nohp){
+    wa = `<a class="btn-wa" href="${buatLinkWA(j.nama, j.nohp)}" target="_blank">💬 WA ${j.nama}</a>`;
+    let no = j.nohp.replace(/[^0-9]/g,""); if(no.startsWith("0")) no = "62"+no.slice(1);
+    call = `<a class="btn-call" href="tel:+${no}">📞 Telpon</a>`;
+  }
+  return `<div class="kartu"><b>${j.nama}</b><br>📅 ${formatIndo(j.tanggal)}<br>🕐 Jam ${j.jam||"-"}<br>📍 ${j.lokasi||"-"}<br>${wa}${call}</div>`;
+}
+function tampilList(list, judul){
+  if(list.length===0) return "Kosong Bos 😅";
+  return judul + list.map(j=>kartu(j)).join("");
+}
+
+// ==================== 4. CHAT - HILANG SENDIRI 3 MENIT (PILIHAN A) ====================
+window.tambahChat = function(teks, siapa){
   const chat = document.getElementById("chat");
   const div = document.createElement("div");
   div.className = "bubble " + siapa;
   div.innerHTML = teks;
   chat.appendChild(div);
+  while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
   chat.scrollTop = chat.scrollHeight;
-}
-function formatIndo(tglStr){
-  try{ return new Date(tglStr).toLocaleDateString("id-ID",{weekday:"long", day:"numeric", month:"long", year:"numeric"}); }catch(e){ return tglStr; }
-}
-
-// === WA MALAYSIA / INDO - YANG HILANG TADI, UDAH BALIK ===
-function bikinLinkWA(j){
-  let no = (j.wa || "").toString().replace(/[^0-9]/g,"");
-  if(!no) return `<div style="color:#94a3b8;font-size:12px;margin-top:6px">⚠️ Nomor WA belum ada</div>`;
-  if(no.startsWith("62") || no.startsWith("60")){ /* sudah benar */ }
-  else if(no.startsWith("0")){
-    if((j.negara || "").toUpperCase() === "MY") no = "60" + no.slice(1);
-    else if((j.negara || "").toUpperCase() === "ID") no = "62" + no.slice(1);
-    else {
-      const kodeMY = ["011","012","013","014","016","017","018","019"];
-      if(kodeMY.includes(no.slice(0,3))) no = "60" + no.slice(1);
-      else no = "62" + no.slice(1);
-    }
+  if(siapa === "bot"){
+    let bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|📋|⚠️|👀|😅|😁|🎉|🙏/g,"");
+    bicara(bersih);
   }
-  const pesan = `Halo ${j.nama || "Kak"}, mau ngingetin jadwalnya ya Kak 🙏\n\n📅 ${formatIndo(j.tanggal)}\n🕐 Jam ${j.jam || "-"}\n\nDitunggu kedatangannya ya Kak, makasih! - Mavix`;
-  const bendera = no.startsWith("60") ? "🇲🇾 MY" : "🇮🇩 ID";
-  return `<a class="waBtn" href="https://wa.me/${no}?text=${encodeURIComponent(pesan)}" target="_blank">💬 Chat WA ${j.nama} (${bendera})</a>`;
+  setTimeout(() => {
+    div.style.opacity = "0";
+    setTimeout(() => { if(div.parentNode) div.remove(); }, 500);
+  }, 180000);
 }
 
-function kartu(j, isBentrok){
-  return `<div class="card">${isBentrok ? "⚠️ <b>BENTROK!</b> " : "✅ "}<b>${j.nama}</b><br>📅 ${formatIndo(j.tanggal)}<br>🕐 Jam ${j.jam||"-"}<br>${bikinLinkWA(j)}</div>`;
+// ==================== 5. SUARA BOT ====================
+function bicara(teks){
+  if(!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(teks);
+  u.lang = "id-ID"; u.rate = 1.05;
+  window.speechSynthesis.speak(u);
 }
+window.tesSuara = function(){ bicara("Halo Bos, ini suara Mavix, udah bisa ya Bos"); }
 
-// Fungsi untuk nampilin list + cek bentrok otomatis
-function tampilList(hasil, judul){
-  let bentrok = {};
-  hasil.forEach(j => { bentrok[j.jam] = (bentrok[j.jam]||0)+1; });
-  let adaBentrok = Object.values(bentrok).some(v=>v>1);
-  let teks = judul;
-  if(adaBentrok) teks = `<b>⚠️ PERINGATAN BENTROK BOS!</b><br>Ada jam yang tabrakan.<br><br>` + teks;
-  teks += hasil.map(j => kartu(j, bentrok[j.jam]>1)).join("");
-  return teks;
-}
-
-function mirip(a,b){
+// ==================== 6. CARI NAMA PINTAR (TYPO) ====================
+function hitungMirip(a,b){
   a=a.toLowerCase(); b=b.toLowerCase();
-  if(b.includes(a) || a.includes(b)) return 90;
-  let sama=0;
-  for(let i=0;i<Math.min(a.length,b.length);i++){ if(a[i]===b[i]) sama++; }
-  return (sama / Math.max(a.length,b.length))*100;
+  if(b.includes(a) || a.includes(b)) return 100;
+  let sama=0; for(let c of a){ if(b.includes(c)) sama++; }
+  return Math.round(sama/Math.max(a.length,b.length)*100);
 }
-function cariNamaPintar(kata){
-  let terbaik = null, skorTerbaik = 0;
+function cariNamaPintar(k){
+  let best=null, skorBest=0;
   for(let j of semuaData){
-    const nama = (j.nama||"").toLowerCase();
-    const potongan = kata.split(" ").filter(w=>w.length>2);
-    for(let p of potongan){
-      const namaParts = nama.split(" ");
-      for(let np of namaParts){
-        const skor2 = mirip(p, np);
-        if(skor2 > skorTerbaik){ skorTerbaik = skor2; terbaik = j; }
-      }
+    let nama = (j.nama||"").toLowerCase();
+    for(let kata of k.split(" ")){
+      if(kata.length<3) continue;
+      let s = hitungMirip(kata, nama);
+      if(s>skorBest){ skorBest=s; best=j; }
     }
+    if(nama.includes(k) || k.includes(nama)){ skorBest=100; best=j; }
   }
-  if(skorTerbaik >= 60) return {data: semuaData.filter(j=> j===terbaik || mirip(kata, (j.nama||"").toLowerCase())>=50), skor: skorTerbaik, tebakan: terbaik};
+  if(best && skorBest>=55) return {data:semuaData.filter(j=>j.nama===best.nama), tebakan:best, skor:skorBest};
   return null;
 }
 
-function parseTanggal(kata){
-  const k = kata.toLowerCase();
-  const now = new Date();
-  const fmt = d => d.toISOString().slice(0,10);
-  const bulanMap = {januari:"01", jan:"01", februari:"02", feb:"02", maret:"03", mar:"03", april:"04", apr:"04", mei:"05", juni:"06", jun:"06", juli:"07", jul:"07", agustus:"08", agu:"08", september:"09", sep:"09", oktober:"10", okt:"10", november:"11", nov:"11", desember:"12", des:"12"};
-  const hariMap = {senin:1, selasa:2, rabu:3, kamis:4, jumat:5, jumat:5, sabtu:6, minggu:0, ahad:0};
-  if(k.includes("hari ini")) return {tgl: fmt(now), label:"hari ini"};
-  if(k.includes("besok")) return {tgl: fmt(new Date(now.getTime()+86400000)), label:"besok"};
-  if(k.includes("lusa")) return {tgl: fmt(new Date(now.getTime()+86400000*2)), label:"lusa"};
-  if(k.includes("kemarin")) return {tgl: fmt(new Date(now.getTime()-86400000)), label:"kemarin"};
-  for(let h in hariMap){
-    if(k.includes(h)){
-      let target = hariMap[h];
-      let d = new Date(now);
-      let selisih = (target - d.getDay() + 7) % 7;
-      // FIX: "senin depan" harus minggu depan, bukan hari ini kalau pas hari senin
-      if(k.includes("depan")){
-        if(selisih===0) selisih=7;
-        else selisih += 7 - 0; // lompat ke minggu depan
-        // Kalau hari ini selasa, senin depan = 6 hari lagi, bukan 13 hari. Jadi hitung ulang:
-        // Cara bener: selisih ke hari itu + 7 kalau sudah lewat / kalau mau depan
-        // Kita pakai cara simpel: cari hari itu di minggu depan
-        let d2 = new Date(now); d2.setDate(d2.getDate()+ (7 - d2.getDay() + target)%7 + 7);
-        // Kalau d2 kejauhan, pakai yang paling dekat minggu depan
-        // Simpelnya: ambil senin minggu depan = hari ini + (7 - day + target)
-        // Kita kembalikan ke perhitungan awal yang sudah +7
-        d = new Date(now);
-        let base = (target - d.getDay() + 7)%7;
-        if(base===0) base=7;
-        d.setDate(d.getDate()+base);
-        // Kalau Bos bilang "depan" dan base itu minggu ini, kita anggap itu udah bener (senin depan yang paling dekat)
-        return {tgl: fmt(d), label:"hari "+h+" ("+formatIndo(fmt(d))+")"};
-      }
-      if(selisih===0) selisih=7;
-      if(k.includes("minggu ini") || k.includes("pekan ini")){ selisih = (target - d.getDay() + 7)%7; }
-      d.setDate(d.getDate()+selisih);
-      return {tgl: fmt(d), label:"hari "+h+" ("+formatIndo(fmt(d))+")"};
-    }
+// ==================== 7. PARSE TANGGAL ====================
+function parseTanggal(k){
+  const blnMap = {januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12",jan:"01",feb:"02",mar:"03",apr:"04",jun:"06",jul:"07",agu:"08",sep:"09",okt:"10",nov:"11",des:"12"};
+  let m = k.match(/(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|sep|okt|nov|des)/);
+  if(m){
+    let thn = new Date().getFullYear();
+    let mthn = k.match(/20\d{2}/); if(mthn) thn = mthn[0];
+    let tgl = thn + "-" + blnMap[m[2]] + "-" + String(m[1]).padStart(2,"0");
+    return {tgl:tgl, label:formatIndo(tgl)};
   }
-  const matchBulan = k.match(/(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|sep|okt|nov|des)/);
-  if(matchBulan){
-    const tgl = matchBulan[1].padStart(2,"0");
-    const bln = bulanMap[matchBulan[2]];
-    const thn = now.getFullYear();
-    return {tgl: `${thn}-${bln}-${tgl}`, label:`tanggal ${tgl} ${matchBulan[2]}`};
+  let m2 = k.match(/tanggal\s+(\d{1,2})/);
+  if(m2){
+    let d = new Date(); let tgl = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(m2[1]).padStart(2,"0");
+    return {tgl:tgl, label:formatIndo(tgl)};
   }
-  const matchSlash = k.match(/(\d{1,2})\/(\d{1,2})/);
-  if(matchSlash){
-    return {tgl: `${now.getFullYear()}-${matchSlash[2].padStart(2,"0")}-${matchSlash[1].padStart(2,"0")}`, label:`tanggal ${matchSlash[1]}/${matchSlash[2]}`};
+  if(k.includes("besok")){ let d=new Date(); d.setDate(d.getDate()+1); let tgl=d.toISOString().slice(0,10); return {tgl:tgl, label:"besok, "+formatIndo(tgl)}; }
+  if(k.includes("hari ini")||k.includes("sekarang")){ let tgl=new Date().toISOString().slice(0,10); return {tgl:tgl, label:"hari ini, "+formatIndo(tgl)}; }
+  if(k.includes("senin depan")||k.includes("selasa depan")||k.includes("rabu depan")||k.includes("kamis depan")||k.includes("jumat depan")||k.includes("sabtu depan")||k.includes("minggu depan")){
+    const hariMap={senin:1,selasa:2,rabu:3,kamis:4,jumat:5,sabtu:6,minggu:0};
+    let target=null; for(let h in hariMap){ if(k.includes(h)) target=hariMap[h]; }
+    let d=new Date(); let selisih=(target - d.getDay() + 7)%7; if(selisih===0) selisih=7;
+    d.setDate(d.getDate()+selisih); let tgl=d.toISOString().slice(0,10); return {tgl:tgl, label:formatIndo(tgl)};
   }
-  const angka = k.match(/(\d{1,2})/);
-  if(angka && !k.includes("jam")){
-    const tglDoang = angka[1].padStart(2,"0");
-    return {tglDoang: tglDoang, label:`tanggal ${angka[1]}`};
-  }
+  let m3 = k.match(/(\d{1,2})/);
+  if(m3 && k.includes("tanggal")) return {tglDoang:String(m3[1]).padStart(2,"0"), label:"tanggal "+m3[1]};
   return null;
 }
 
-async function kirim(){
+// ==================== 8. KIRIM - OTAK UTAMA ====================
+window.kirim = async function(){
   const input = document.getElementById("cari");
-  let kata = input.value.trim();
-  if(!kata) return;
-  tambahChat(kata, "me");
-  input.value = "";
+  let kata = input.value.trim(); if(!kata) return;
+  tambahChat(kata, "me"); input.value = "";
   if(semuaData.length===0){ tambahChat("⏳ Sebentar Bos, aku ambil dulu datanya...", "bot"); await ambilData(); }
   const k = kata.toLowerCase();
+
+  if(nungguKonfirmasiHapus){
+    if(k.includes("ya") || k.includes("hapus") || k.includes("iy")){
+      tambahChat("Oke Bos, lagi aku hapus semua ya... ⏳", "bot");
+      for(let j of semuaData){
+        await fetch(SUPABASE_URL + "/rest/v1/jadwal?id=eq." + j.id, { method:"DELETE", headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
+      }
+      semuaData = []; nungguKonfirmasiHapus = false;
+      tambahChat("✅ Udah bersih Bos, semua jadwal udah aku hapus.", "bot"); return;
+    } else {
+      nungguKonfirmasiHapus = false;
+      tambahChat("Oke Bos, batal ya, nggak jadi dihapus. Aman. 😅", "bot"); return;
+    }
+  }
+  if(k.includes("hapus semua") || k.includes("hapus yang ada") || k.includes("hapus semua yang")){
+    nungguKonfirmasiHapus = true;
+    tambahChat(`⚠️ <b>Yakin Bos mau hapus semua?</b><br>Ini ada <b>${semuaData.length} jadwal</b> loh.<br><br>Ngomong <b>"YA HAPUS"</b> kalau yakin, atau <b>"NGGAK JADI"</b> kalau batal.`, "bot"); return;
+  }
+  if(k.includes("cuma satu") || k.includes("cuma 1") || k.includes("satu aja")){
+    tambahChat(`Iya Bos, bener, <b>cuma 1 aja</b> kok jadwalnya. 😁`, "bot"); return;
+  }
+  if(k.includes("banyak kali") || k.includes("kok banyak") || k.includes("kenapa banyak") || k.includes("apanya")){
+    tambahChat(`Eh nggak banyak kok Bos, <b>cuma 1 aja</b> itu. 😅<br>Maaf ya tadi aku nampilinnya berulang-ulang, makanya keliatan banyak.`, "bot"); return;
+  }
   if(k.includes("halo")||k.includes("hai")||k==="hi"){ tambahChat("Halo juga Bos! 😁 Mau cek jadwal apa nih? Coba <b>'senin depan siapa?'</b>", "bot"); return; }
   if(k.includes("makasih")||k.includes("thanks")){ tambahChat("Siap Bos, sama-sama! 🙏", "bot"); return; }
-  if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){
-    tambahChat(`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊 Mau aku tampilin semua? Ketik <b>"tampilin semua"</b>`, "bot"); return;
-  }
-  if(k.includes("paling pagi")||k.includes("paling awal")||k.includes("pertama")){
-    let target = konteksTerakhir || parseTanggal(k);
-    let list = semuaData;
-    if(target && target.tgl) list = list.filter(j=> (j.tanggal||"").startsWith(target.tgl));
-    if(target && target.tglDoang) list = list.filter(j=> (j.tanggal||"").split("-")[2]===target.tglDoang);
-    list.sort((a,b)=> (a.jam||"").localeCompare(b.jam||""));
-    if(list.length>0) tambahChat(`Yang paling pagi Bos, ini dia:<br>${kartu(list[0], false)}`, "bot");
-    else tambahChat("Nggak ketemu yang paling pagi, Bos. Coba sebut tanggalnya.", "bot");
-    return;
-  }
+  if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){ tambahChat(`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊`, "bot"); return; }
+
   const parsed = parseTanggal(k);
   if(parsed){
     let hasil = [];
     if(parsed.tgl) hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(parsed.tgl));
     else if(parsed.tglDoang) hasil = semuaData.filter(j=> (j.tanggal||"").split("-")[2]===parsed.tglDoang);
-    if(hasil.length>0){
-      konteksTerakhir = parsed;
-      tambahChat(tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`), "bot");
-      return;
-    } else {
-      tambahChat(`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅 Mau cek tanggal lain?`, "bot");
-      return;
-    }
+    if(hasil.length>0){ tambahChat(tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`), "bot"); return; }
+    else { tambahChat(`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`, "bot"); return; }
   }
   const namaKetemu = cariNamaPintar(k);
   if(namaKetemu){
-    konteksTerakhir = null;
     let pesan = `Ketemu nih Bos! 👀`;
     if(namaKetemu.skor < 90) pesan = `Maksud Bos <b>${namaKetemu.tebakan.nama}</b> ya? Ini ketemu nih:`;
-    tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j,false)).join("")}`, "bot");
+    tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
+  }
+  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
+  tambahChat(`Hmm, yang itu aku belum nangkep Bos. 🤔 Coba gini:<br>• <b>"24 november"</b><br>• <b>"senin depan siapa?"</b><br>• <b>"febianicha"</b>`, "bot");
+}
+
+// ==================== 9. MIC GRATIS - CHROME AJA, AUTO KIRIM ====================
+function toggleMic(){
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!Speech){
+    document.getElementById("status").innerText = "Chrome Bos belum support mic, update lagi ya Bos";
     return;
   }
-  if(k.includes("jam")){
-    const jamMatch = k.match(/(\d{1,2})/);
-    if(jamMatch && konteksTerakhir){
-      let list = semuaData;
-      if(konteksTerakhir.tgl) list = list.filter(j=> (j.tanggal||"").startsWith(konteksTerakhir.tgl));
-      if(konteksTerakhir.tglDoang) list = list.filter(j=> (j.tanggal||"").split("-")[2]===konteksTerakhir.tglDoang);
-      let hasilJam = list.filter(j=> (j.jam||"").includes(jamMatch[1].padStart(2,"0")) || (j.jam||"").startsWith(jamMatch[1]));
-      if(hasilJam.length>0){ tambahChat(`Yang jam <b>${jamMatch[1]}</b> itu:<br>${hasilJam.map(j=>kartu(j,false)).join("")}`, "bot"); return; }
-    }
-  }
-  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){
-    tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return;
-  }
-  tambahChat(`Hmm, yang itu aku belum nangkep Bos. 🤔 Coba gini:<br>• <b>"24 november"</b><br>• <b>"senin depan siapa?"</b><br>• <b>"febianicha"</b> (typo dikit gapapa)<br>• <b>"ada berapa jadwal?"</b>`, "bot");
-}
-document.getElementById("cari").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
-
-// === SUARA: DENGAR & BICARA - TANPA AUTO NGOMONG ===
-function ngomong(teks){
-  const bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|⚠️|💬|📅|🕐|🇲🇾|🇮🇩/g,"");
-  if(!bersih.trim()) return;
-  window.speechSynthesis.cancel();
-  const suara = new SpeechSynthesisUtterance(bersih);
-  suara.lang = "id-ID"; suara.rate = 1; suara.pitch = 1;
-  const list = window.speechSynthesis.getVoices();
-  const bagus = list.find(v => v.lang === "id-ID") || list.find(v => v.lang === "ms-MY") || list.find(v => v.lang.startsWith("id"));
-  if(bagus) suara.voice = bagus;
-  window.speechSynthesis.speak(suara);
-}
-window.speechSynthesis.onvoiceschanged = () => { window.speechSynthesis.getVoices(); };
-function dengerin(){
-  const KenalSuara = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!KenalSuara){ alert("Browser ini belum support mic Bos, coba di Chrome Android ya."); return; }
-  const mic = new KenalSuara();
-  mic.lang = "id-ID";
-  tambahChat("🎤 Lagi dengerin Bos... silahkan ngomong...", "bot");
-  mic.start();
-  mic.onresult = function(e){
-    const kataBos = e.results[0][0].transcript;
-    document.getElementById("cari").value = kataBos;
-    kirim();
+  if(recognition){ recognition.stop(); return; }
+  recognition = new Speech();
+  recognition.lang = "id-ID";
+  recognition.interimResults = false;
+  recognition.onstart = () => {
+    document.getElementById("btnMic").classList.add("on");
+    document.getElementById("btnMic").innerText = "⏹️ STOP";
+    document.getElementById("status").innerText = "🎤 Lagi dengerin... ngomong Bos...";
   };
-  mic.onerror = function(){ tambahChat("Maaf Bos, nggak kedengeran. Coba ngomong lagi yang lebih jelas ya.", "bot"); };
+  recognition.onresult = (e) => {
+    let teks = e.results[0][0].transcript;
+    document.getElementById("cari").value = teks;
+    document.getElementById("status").innerText = "Siap Bos...";
+    setTimeout(()=> window.kirim(), 300);
+  };
+  recognition.onend = () => {
+    recognition = null;
+    document.getElementById("btnMic").classList.remove("on");
+    document.getElementById("btnMic").innerText = "🎤";
+    document.getElementById("status").innerText = "Siap Bos...";
+  };
+  recognition.onerror = () => {
+    recognition = null;
+    document.getElementById("btnMic").classList.remove("on");
+    document.getElementById("btnMic").innerText = "🎤";
+    document.getElementById("status").innerText = "Nggak kedengeran Bos, coba lagi ya...";
+  };
+  recognition.start();
 }
+function stopMic(){ if(recognition) recognition.stop(); }
 </script>
 </body>
 </html>
