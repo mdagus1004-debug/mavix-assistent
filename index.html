@@ -258,8 +258,8 @@ async function updateBesokDanPengingat(){
       if(hp){
         let n = String(hp).replace(/[^0-9]/g, '');
         if(n.startsWith('0')){ if(n.startsWith('08')) n = '62' + n.slice(1); else n = '60' + n.slice(1); }
-        let bendera = n.startsWith('62') ? '🇮🇩' : '🇲🇾';
-        linkWA = ` <a href="https://wa.me/${n}" target="_blank" style="color:#25D366; font-weight:bold; text-decoration:none;">📱 ${hp} ${bendera}</a>`;
+        let bendera = n.startsWith('62') ? 'ID' : 'MY';
+        linkWA = '<a href="https://wa.me/' + n + '" target="_blank" style="color:#25D366;font-weight:bold;">' + hp + ' ' + bendera + '</a>';
       }
       return "• " + nama + " jam " + jam + linkWA;
     }).join('<br>');
