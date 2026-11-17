@@ -129,9 +129,8 @@ window.tambahChat = function(teks, siapa){
 }
 function bicara(teks){
   if(!("speechSynthesis" in window)) return;
-  // JANGAN SEBUT WA / TELEPON - TAMPILKAN SAJA
   teks = String(teks || "")
-  teks = teks.replace(/jadwal/gi, "jad wal").replace(/jadwalnya/gi, "jad wal nya");
+    .replace(/jadwal/gi, "jad wal")
     .replace(/WA Kak[^\n]*/gi, "")
     .replace(/WA[^\n]*/gi, "")
     .replace(/Telpon[^\n]*/gi, "")
