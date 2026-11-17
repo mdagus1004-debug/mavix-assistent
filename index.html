@@ -129,8 +129,9 @@ window.tambahChat = function(teks, siapa){
 }
 function bicara(teks){
   if(!("speechSynthesis" in window)) return;
-  // JANGAN SEBUT WA / TELEPON - TAMPILKAN JE
+  // JANGAN SEBUT WA / TELEPON - TAMPILKAN SAJA
   teks = String(teks || "")
+  teks = teks.replace(/jadwal/gi, "jad wal").replace(/jadwalnya/gi, "jad wal nya");
     .replace(/WA Kak[^\n]*/gi, "")
     .replace(/WA[^\n]*/gi, "")
     .replace(/Telpon[^\n]*/gi, "")
@@ -235,7 +236,7 @@ window.kirim = async function(){
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
   if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
-  tambahChat(`mohon maaf bos, yang itu aku belum ada informasi. 🤔 Coba gini:<br>• <b>"24 november"</b><br>• <b>"senin depan siapa?"</b><br>• <b>"atau tulis namanya"</b>`, "bot");
+  tambahChat("mohon maaf bos, yang itu aku belum ada informasi. 🤔", "bot");
 }
 function toggleMic(){
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
