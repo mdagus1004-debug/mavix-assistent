@@ -411,14 +411,7 @@ else {
   <!-- Script Supabase -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   
-  <script>
-    // ================= KONFIGURASI SUPABASE =================
-    const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_w66savQhKkIR0CBP4C24yQ_4U7zprY7"; 
-    const supabaseClient = window.supabase?.createClient
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
-
+ 
     // ================= VARIABEL & FUNGSI DASAR =================
     const orb = document.getElementById('orb');
     const btnMulai = document.getElementById('btnMulai');
