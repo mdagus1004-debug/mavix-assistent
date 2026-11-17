@@ -12,38 +12,34 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mavix">
 <style>
+  #chat{ height: calc(100vh - 260px) !important; overflow-y: auto !important; padding-bottom: 100px !important; }
   *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
-html,body{height:100%}
-body{background:#0f172a;color:white;margin:0;padding:0;display:flex;justify-content:center}
-.app{width:100%;max-width:520px;height:100dvh;display:flex;flex-direction:column;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom));}
-@media(min-width:768px){.app{max-width:680px}}
-@media(min-width:1100px){.app{max-width:760px}}
-.header{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#0b1226,#122a55);border:1px solid #1e3a5f;border-radius:16px;padding:10px 14px;margin-bottom:10px;flex-shrink:0}
-.header img{width:48px;height:48px;border-radius:14px;object-fit:cover;flex-shrink:0}
-.header h2{margin:0;font-size:20px;letter-spacing:1px}
-.header p{margin:2px 0 0;color:#7dd3fc;font-size:12px}
-#besokBox{background:#FFF3CD;color:#111;border:1px solid #FFC107;padding:10px;border-radius:12px;margin-bottom:10px;font-size:14px;line-height:1.5;flex-shrink:0;word-break:break-word}
-#chat{background:#1e293b;border-radius:16px;padding:14px;flex:1;overflow-y:auto;margin-bottom:10px;display:flex;flex-direction:column;min-height:0}
-.bubble{padding:11px 12px;border-radius:14px;margin:6px 0;max-width:88%;line-height:1.5;word-break:break-word;transition:opacity .5s;font-size:15px}
-.bubble.me{background:#2563eb;align-self:flex-end}
-.bubble.bot{background:#334155;align-self:flex-start}
-.kartu{background:#0f172a;border:1px solid #475569;border-radius:12px;padding:10px;margin:8px 0}
-.btn-wa{display:inline-block;background:#22c55e;color:white;padding:10px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:8px;font-size:14px}
-.btn-call{display:inline-block;background:#0ea5e9;color:white;padding:10px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:8px;margin-left:6px;font-size:14px}
-.composer{flex-shrink:0;background:#0f172a;border:1px solid #1e3a5f;border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:8px;position:sticky;bottom:0}
-.row{display:flex;gap:8px;align-items:center}
-input#cari{flex:1;min-width:0;padding:14px 12px;border-radius:12px;border:none;background:#1e293b;color:white;font-size:16px;outline:none;height:52px}
-button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12px}
-#btnMic{background:#dc2626;width:52px;height:52px;min-width:52px;font-size:22px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;flex-shrink:0}
-#btnMic.on{background:#16a34a;animation:kedip 0.8s infinite}
-@keyframes kedip{0%{transform:scale(1)}50%{transform:scale(1.08)}100%{transform:scale(1)}}
-#btnKirim{background:#2563eb;min-width:68px;height:52px;font-size:14px;flex-shrink:0;padding:0 12px}
-#btnSuara{background:#f59e0b;flex:1;height:44px;font-size:14px}
-.status{text-align:center;font-size:12px;color:#94a3b8;margin-top:6px}
- </style>
+  body{background:#0f172a;color:white;margin:0;padding:14px}
+  /* HEADER LOGO MAVIX */
+  .header{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#0b1226,#122a55);border:1px solid #1e3a5f;border-radius:16px;padding:10px 14px;margin-bottom:12px}
+  .header img{width:52px;height:52px;border-radius:14px;object-fit:cover;flex-shrink:0}
+  .header h2{margin:0;font-size:20px;letter-spacing:1px}
+  .header p{margin:2px 0 0;color:#7dd3fc;font-size:12px}
+  p.sub{text-align:center;color:#94a3b8;margin:0 0 12px;font-size:13px}
+  #chat{background:#1e293b;border-radius:16px;padding:14px;height:420px;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column}
+  .bubble{padding:10px 12px;border-radius:14px;margin:6px 0;max-width:92%;line-height:1.5;word-break:break-word;transition:opacity .5s}
+  .bubble.me{background:#2563eb;align-self:flex-end}
+  .bubble.bot{background:#334155;align-self:flex-start}
+  .kartu{background:#0f172a;border:1px solid #475569;border-radius:12px;padding:10px;margin:8px 0}
+  .btn-wa{display:inline-block;background:#22c55e;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px;font-size:13px}
+  .btn-call{display:inline-block;background:#0ea5e9;color:white;padding:8px 12px;border-radius:10px;text-decoration:none;font-weight:bold;margin-top:6px;margin-left:6px;font-size:13px}
+  .row{display:flex;gap:8px}
+  input#cari{flex:1;padding:12px;border-radius:12px;border:none;background:#1e293b;color:white;font-size:16px;outline:none}
+  button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12px;padding:12px}
+  #btnMic{background:#dc2626;min-width:100px;width:100px;height:90px;font-size:24px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:14px}
+  #btnMic.on{background:#16a34a; animation:kedip 0.8s infinite}
+  @keyframes kedip{ 0%{transform:scale(1)} 50%{transform:scale(1.08)} 100%{transform:scale(1)} }
+  #btnKirim{background:#2563eb; min-width:68px; font-size:14px}
+  #btnSuara{background:#f59e0b}.status{text-align:center;font-size:12px;color:#94a3b8;margin-top:8px}
+</style>
 </head>
 <body>
-<div class="app">
+
 <!-- HEADER PAKAI LOGO TERAKHIR -->
 <div class="header">
   <img src="mavix-icon192x192.png" alt="Mavix">
@@ -126,7 +122,7 @@ window.tambahChat = function(teks, siapa){
   while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
   chat.scrollTop = 0;
   if(siapa === "bot"){
-    let bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|💬|⚠️|📞|😁|🎉|📋|📌|✨/g,"").replace(/WA Kak.*$/gi,"").replace(/Telepon/gi,"").replace(/\+?62[\d\s\-]{7,}/g,"").replace(/0\d[\d\s\-]{7,}/g,"");
+    let bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|📋|⚠️|👀|😅|😁|🎉|🙏/g,"");
     bicara(bersih);
   }
   setTimeout(() => { div.style.opacity = "0"; setTimeout(() => { if(div.parentNode) div.remove(); }, 500); }, 180000);
@@ -210,7 +206,7 @@ window.kirim = async function(){
   }
   if(k.includes("cuma satu") || k.includes("cuma 1") || k.includes("satu aja")){ tambahChat(`Iya Bos, bener, <b>cuma 1 aja</b> kok jadwalnya. 😁`, "bot"); return; }
   if(k.includes("banyak kali") || k.includes("kok banyak") || k.includes("kenapa banyak") || k.includes("apanya")){ tambahChat(`Eh nggak banyak kok Bos, <b>cuma 1 aja</b> itu. 😅<br>Maaf ya tadi aku nampilinnya berulang-ulang, makanya keliatan banyak.`, "bot"); return; }
-  if(k.includes("halo")||k.includes("hai")||k==="hi"){ tambahChat("Halo juga Bos! 😁 Mau cek jadwal apa nih?", "bot"); return; }
+  if(k.includes("halo")||k.includes("hai")||k==="hi"){ tambahChat("Halo juga Bos! 😁 Mau cek jadwal apa nih?, "bot"); return; }
   if(k.includes("makasih")||k.includes("thanks")){ tambahChat("Siap Bos, sama-sama! 🙏", "bot"); return; }
   if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){ tambahChat(`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊`, "bot"); return; }
   const parsed = parseTanggal(k);
@@ -228,7 +224,7 @@ window.kirim = async function(){
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
   if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
-  tambahChat(`mohon maaf bos, yang itu aku belum ada informasi. 🤔', "bot");
+  tambahChat(`mohon maaf bos, yang itu aku belum ada informasi. 🤔 Coba gini:<br>• <b>"24 november"</b><br>• <b>"senin depan siapa?"</b><br>• <b>"atau tulis namanya"</b>`, "bot");
 }
 function toggleMic(){
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -281,6 +277,5 @@ function formatWA(text){
   });
 }
 </script>
-</div>
 </body>
 </html>
