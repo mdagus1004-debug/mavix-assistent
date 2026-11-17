@@ -120,7 +120,7 @@ window.tambahChat = function(teks, siapa){
   const chat = document.getElementById("chat");
   const div = document.createElement("div");
   div.className = "bubble " + siapa;
-  if(teks.includes('class="kartu"') || teks.includes('btn-wa') || teks.includes('<div')){ div.innerHTML = teks; }
+  if(teks.includes('kartu') || teks.includes('btn-wa') || teks.includes('<div')){ div.innerHTML = teks; }
   else { div.innerHTML = formatWA(teks); }
   chat.prepend(div);
   while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
@@ -258,8 +258,8 @@ async function updateBesokDanPengingat(){
       if(hp){
         let n = String(hp).replace(/[^0-9]/g, '');
         if(n.startsWith('0')){ if(n.startsWith('08')) n = '62' + n.slice(1); else n = '60' + n.slice(1); }
-        let bendera = n.startsWith('62') ? 'ID' : 'MY';
-        linkWA = '<a href="https://wa.me/' + n + '" target="_blank" style="color:#25D366;font-weight:bold;">' + hp + ' ' + bendera + '</a>';
+        let bendera = n.startsWith('62') ? '🇮🇩' : '🇲🇾';
+        linkWA = ` <a href="https://wa.me/${n}" target="_blank" style="color:#25D366; font-weight:bold; text-decoration:none;">📱 ${hp} ${bendera}</a>`;
       }
       return "• " + nama + " jam " + jam + linkWA;
     }).join('<br>');
@@ -272,12 +272,12 @@ async function updateBesokDanPengingat(){
 }
 setTimeout(updateBesokDanPengingat, 1000);
 function formatWA(text){
-  return text.replace(/(\+?62|0\d{7,11})/g, function(match){
+  return text.replace(/(\+?6[02]\d{7,11}|0\d{8,11})/g, function(match){
     let n = match.replace(/[^0-9]/g, '');
     if(n.startsWith('0')){ if(n.startsWith('08')) n = '62' + n.slice(1); else n = '60' + n.slice(1); }
     if(n.startsWith('+')) n = n.slice(1);
-    let label = n.startsWith('62') ? 'ID' : 'MY';
-    return '<a href="https://wa.me/' + n + '" target="_blank" style="color:#25D366;font-weight:bold;">' + match + ' ' + label + '</a>';
+    let label = n.startsWith('62') ? '🇮🇩' : '🇲🇾';
+    return '<a href="https://wa.me/' + n + '" target="_blank" style="color:#25D366; font-weight:bold; text-decoration:none;">📱 ' + match + ' ' + label + '</a>';
   });
 }
 </script>
