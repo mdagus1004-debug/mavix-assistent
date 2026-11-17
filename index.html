@@ -19,10 +19,21 @@ p.sub{text-align:center;color:#94a3b8;margin:0 0 12px;font-size:13px}
 .row{display:flex;gap:8px}
 input#cari{flex:1;padding:12px;border-radius:12px;border:none;background:#1e293b;color:white;font-size:16px;outline:none}
 button{cursor:pointer;border:none;color:white;font-weight:bold;border-radius:12px;padding:12px}
-#btnMic{background:#dc2626}
-#btnMic.on{background:#16a34a}
-#btnKirim{background:#2563eb}
-#btnSuara{background:#f59e0b}
+#btnMic{
+  background:#dc2626;
+  min-width:54px;
+  width:54px;
+  height:48px;
+  font-size:24px;
+  padding:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:14px;
+}
+#btnMic.on{background:#16a34a; animation:kedip 0.8s infinite}
+@keyframes kedip{ 0%{transform:scale(1)} 50%{transform:scale(1.08)} 100%{transform:scale(1)} }
+#btnKirim{background:#2563eb; min-width:68px; font-size:14px}
 .status{text-align:center;font-size:12px;color:#94a3b8;margin-top:8px}
 </style>
 </head>
