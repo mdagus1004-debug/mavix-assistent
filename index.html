@@ -127,8 +127,7 @@ window.tambahChat = function(teks, siapa){
   }
   setTimeout(() => { div.style.opacity = "0"; setTimeout(() => { if(div.parentNode) div.remove(); }, 500); }, 180000);
 }
-function bicara(teks){
-  teks = teks.split("jadwal").join("jad wal");
+  function bicara(teks){
   if(!("speechSynthesis" in window)) return;
   teks = String(teks || "")
     .replace(/jadwal/gi, "jad wal")
@@ -140,6 +139,7 @@ function bicara(teks){
     .replace(/\+62[\d\s\-()]+/g, "")
     .replace(/\b08\d{8,13}\b/g, "")
     .replace(/\s+/g, " ").trim();
+    
   if(!teks) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(teks);
@@ -235,7 +235,7 @@ window.kirim = async function(){
     if(namaKetemu.skor < 90) pesan = `Maksud Bos <b>${namaKetemu.tebakan.nama}</b> ya? Ini ketemu nih:`;
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
-  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jad wal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
+  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
   tambahChat("mohon maaf bos, yang itu aku belum ada informasi. 🤔", "bot");
 }
 function toggleMic(){
