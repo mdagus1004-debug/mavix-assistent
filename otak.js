@@ -12,8 +12,12 @@ async function ambilData(){
     semuaData = Array.isArray(data) ? data : [];
   }catch(e){ semuaData = []; }
 }
-ambilData();
-async function tanyaGroqAI(pertanyaan){
+// ambilData();
+  async function tanyaGroqAI(pertanyaan){
+  let tanya = pertanyaan.toLowerCase();
+  if(tanya.includes("jadwal") || tanya.includes("hari ini")){
+    await ambilData();
+  }
   try{
     const ringkasan = semuaData.slice(0,20).map(j=> `- ${j.nama} tanggal ${j.tanggal} jam ${j.jam||"-"}`).join("\n");
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
