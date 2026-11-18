@@ -132,7 +132,6 @@ window.tambahChat = function(teks, siapa){
   function bicara(teks){
   if(!("speechSynthesis" in window)) return;
   teks = String(teks || "")
-    .replace(/jadwal/gi, "jad wal")
     .replace(/WA Kak[^\n]*/gi, "")
     .replace(/WA[^\n]*/gi, "")
     .replace(/Telpon[^\n]*/gi, "")
@@ -140,6 +139,9 @@ window.tambahChat = function(teks, siapa){
     .replace(/https?:\/\/wa\.me\/\S+/gi, "")
     .replace(/\+62[\d\s\-()]+/g, "")
     .replace(/\b08\d{8,13}\b/g, "")
+    .replace(/\b08\d{8,13}\b/g, "")
+    .replace(/[\u{1F600}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "")   // <--- TAMBAHKAN BARIS INI
+    .replace(/\s+/g, " ").trim();
     .replace(/\s+/g, " ").trim();
     
   if(!teks) return;
