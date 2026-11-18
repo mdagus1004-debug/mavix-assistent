@@ -46,6 +46,7 @@ window.gantiMode = gantiMode;
   }
 
   function bicaraEdgeViaProxy(teks, selesai){
+    if(window.mavixNgomong) mavixNgomong(true);
     return new Promise((resolve)=>{
       if(!teks || typeof teks !== "string"){ selesai(false); resolve(); return; }
 
@@ -60,6 +61,7 @@ window.gantiMode = gantiMode;
       let timeoutKoneksi = null;
 
       function tutup(ok){
+        if(window.mavixNgomong) mavixNgomong(false);
         if(sudahSelesai) return;
         sudahSelesai = true;
         if(timeoutKoneksi){ clearTimeout(timeoutKoneksi); timeoutKoneksi = null; }
@@ -147,7 +149,7 @@ window.gantiMode = gantiMode;
         u.lang = "id-ID";
         u.rate = 1.0;
         let selesai = false;
-        const finish = (ok)=>{ if(selesai) return; selesai = true; resolve(ok); };
+        const finish = (ok)=>{ if(selesai) return; selesai = true; resolve(ok); };if(window.mavixNgomong) mavixNgomong(false);
         const t = setTimeout(()=> finish(true), Math.max(8000, teks.length * 120));
         u.onend = ()=>{ clearTimeout(t); finish(true); };
         u.onerror = ()=>{ clearTimeout(t); finish(false); };
