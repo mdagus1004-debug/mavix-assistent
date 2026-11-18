@@ -1,10 +1,29 @@
-// OTAK - Yang fikir, ingat jadwal, tanya Groq + ingat obrolan
+// OTAK - Yang fikir, ingat jadwal, tanya Groq + ingat obrolan + Orb Hidup
 const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_lqUhFiFqnXZd6rdRFB7r0w_HD6xCJxM";
 const GROQ_API_KEY = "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";
 const GROQ_MODEL = "openai/gpt-oss-120b";
 let semuaData = [];
 let nungguKonfirmasiHapus = false;
+
+// === FUNGSI ORB HIDUP - BARU ===
+function setMavixState(state, teks){
+  let orb = document.getElementById("orb");
+  let s = document.getElementById("status");
+  if(orb) orb.className = "orb " + state;
+  if(s && teks) s.innerText = teks;
+}
+function bicara(jawaban){
+  if(window.speechSynthesis){
+    let u = new SpeechSynthesisUtterance(jawaban);
+    u.lang = "id-ID";
+    u.onend = () => setMavixState("idle", "Siap Bos...");
+    setMavixState("speaking", "Mavix lagi ngomong...");
+    window.speechSynthesis.speak(u);
+  } else {
+    setTimeout(()=> setMavixState("idle", "Siap Bos..."), 2000);
+  }
+}
 
 async function ambilData(){
   try{
@@ -24,6 +43,7 @@ function simpanKeIngatan(siapa, omongan){
 }
 
 async function tanyaGroqAI(pertanyaan){
+  setMavixState("thinking", "Mavix lagi mikir...");
   let tanya = pertanyaan.toLowerCase();
   if(tanya.includes("jadwal") || tanya.includes("hari ini")){
     await ambilData();
@@ -33,34 +53,28 @@ async function tanyaGroqAI(pertanyaan){
     if(tanya.includes("jadwal") || tanya.includes("hari ini") || tanya.includes("besok")){
       ringkasan = semuaData.slice(0,20).map(j=> `- ${j.nama} tanggal ${j.tanggal} jam ${j.jam||"-"}`).join("\n");
     }
-
-    // === INGATAN OBROLAN - BIAR BOLEH KIRA UMUR DLL ===
     let ingatanLama = [];
     try{ ingatanLama = JSON.parse(localStorage.getItem('ingatanGadis') || '[]'); }catch(e){ ingatanLama = []; }
     let potong = ingatanLama.slice(-20);
     let riwayat = potong.map(r => {
       return { role: r.siapa === 'Bos' ? 'user' : 'assistant', content: r.omongan };
     });
-
     let perintahTxt = "";
     try{
       let pBos = JSON.parse(localStorage.getItem('perintahBos') || '[]');
       if(pBos.length > 0) perintahTxt = "\n\nPERINTAH DARI BOS YANG WAJIB KAMU IKUTI:\n" + pBos.map((p,i)=>(i+1)+". "+p.perintah).join("\n");
     }catch(e){}
-
-    let systemTxt = "Kamu adalah Mavix, asisten Bos yang ramah, pakai Bahasa Indonesia campur Melayu, panggil user 'Bos'. Kamu INGAT semua obrolan sebelumnya. Kalau Bos pernah bilang tanggal lahir, nama, kerja, dll, kamu pakai info itu untuk jawab dan hitung. Contoh: kalau Bos bilang lahir 1990 dan tanya umur, kamu hitung 2026 - 1990. Jangan bilang tidak tahu kalau info sudah ada di riwayat." + perintahTxt + "\nJadwal sekarang:\n" + ringkasan;
-
+    let systemTxt = "Kamu adalah Mavix, asisten Bos yang ramah, pakai Bahasa Indonesia, panggil user 'Bos'. Kamu INGAT semua obrolan sebelumnya. Kalau Bos pernah bilang tanggal lahir, nama, kerja, dll, kamu pakai info itu untuk jawab dan hitung. Contoh: kalau Bos bilang lahir 1990 dan tanya umur, kamu hitung 2026 - 1990. Jangan bilang tidak tahu kalau info sudah ada di riwayat." + perintahTxt + "\nJadwal sekarang:\n" + ringkasan;
     let semuaPesan = [{ role: "system", content: systemTxt }, ...riwayat, { role: "user", content: pertanyaan }];
-
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ model: GROQ_MODEL, messages: semuaPesan, temperature: 0.7, max_tokens: 800 })
     });
     const data = await res.json();
-    if(data.error) return "Waduh Bos, AI-nya eror: " + data.error.message;
+    if(data.error) { setMavixState("idle", "Siap Bos..."); return "Waduh Bos, AI-nya eror: " + data.error.message; }
     return data.choices[0].message.content;
-  }catch(e){ return "Waduh Bos, nggak bisa nyambung ke AI: " + e.message; }
+  }catch(e){ setMavixState("idle", "Siap Bos..."); return "Waduh Bos, nggak bisa nyambung ke AI: " + e.message; }
 }
 
 function parseTanggal(k){
@@ -85,6 +99,7 @@ function parseTanggal(k){
 window.kirim = async function(){
   const input = document.getElementById("cari");
   let kata = input.value.trim(); if(!kata) return;
+  setMavixState("listening", "Mavix dengerin Bos...");
   tambahChat(kata, "me"); input.value = "";
   simpanKeIngatan('Bos', kata);
   const k = kata.toLowerCase();
@@ -93,25 +108,25 @@ window.kirim = async function(){
       tambahChat("Oke Bos, lagi aku hapus semua ya... ⏳", "bot");
       for(let j of semuaData){ if(j.id) { await fetch(SUPABASE_URL + "/rest/v1/jadwal?id=eq." + j.id, { method:"DELETE", headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } }); } }
       semuaData = []; nungguKonfirmasiHapus = false;
-      tambahChat("✅ Udah bersih Bos, semua jadwal udah aku hapus.", "bot"); return;
-    } else { nungguKonfirmasiHapus = false; tambahChat("Oke Bos, batal ya, nggak jadi dihapus. Aman. 😅", "bot"); return; }
+      tambahChat("✅ Udah bersih Bos, semua jadwal udah aku hapus.", "bot"); setMavixState("idle", "Siap Bos..."); return;
+    } else { nungguKonfirmasiHapus = false; tambahChat("Oke Bos, batal ya, nggak jadi dihapus. Aman. 😅", "bot"); setMavixState("idle", "Siap Bos..."); return; }
   }
   if(k.includes("hapus semua") || k.includes("hapus yang ada") || k.includes("hapus semua yang")){
     nungguKonfirmasiHapus = true;
-    tambahChat(`⚠️ <b>Yakin Bos mau hapus semua?</b><br>Ini ada <b>${semuaData.length} jadwal</b> loh.<br><br>Ngomong <b>"YA HAPUS"</b> kalau yakin, atau <b>"NGGAK JADI"</b> kalau batal.`, "bot"); return;
+    tambahChat(`⚠️ <b>Yakin Bos mau hapus semua?</b><br>Ini ada <b>${semuaData.length} jadwal</b> loh.<br><br>Ngomong <b>"YA HAPUS"</b> kalau yakin, atau <b>"NGGAK JADI"</b> kalau batal.`, "bot"); setMavixState("idle", "Siap Bos..."); return;
   }
-  if(k.includes("cuma satu") || k.includes("cuma 1") || k.includes("satu aja")){ tambahChat("Iya Bos, bener, <b>cuma 1 aja</b> kok jadwalnya. 😁", "bot"); return; }
-  if(k.includes("banyak kali") || k.includes("kok banyak") || k.includes("kenapa banyak") || k.includes("apanya")){ tambahChat("Eh nggak banyak kok Bos, <b>cuma 1 aja</b> itu. 😅<br>Maaf ya tadi aku nampilinnya berulang-ulang, makanya keliatan banyak.", "bot"); return; }
-  if(k.includes("halo")||k.includes("hai")||k==="hi"){ let j="Halo juga Bos! 😁 Mau cek jadwal apa nih?"; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
-  if(k.includes("makasih")||k.includes("thanks")){ let j="Siap Bos, sama-sama! 🙏"; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
-  if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){ let j=`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+  if(k.includes("cuma satu") || k.includes("cuma 1") || k.includes("satu aja")){ tambahChat("Iya Bos, bener, <b>cuma 1 aja</b> kok jadwalnya. 😁", "bot"); setMavixState("idle", "Siap Bos..."); return; }
+  if(k.includes("banyak kali") || k.includes("kok banyak") || k.includes("kenapa banyak") || k.includes("apanya")){ tambahChat("Eh nggak banyak kok Bos, <b>cuma 1 aja</b> itu. 😅<br>Maaf ya tadi aku nampilinnya berulang-ulang, makanya keliatan banyak.", "bot"); setMavixState("idle", "Siap Bos..."); return; }
+  if(k.includes("halo")||k.includes("hai")||k==="hi"){ let j="Halo juga Bos! 😁 Mau cek jadwal apa nih?"; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
+  if(k.includes("makasih")||k.includes("thanks")){ let j="Siap Bos, sama-sama! 🙏"; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
+  if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){ let j=`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
   const parsed = parseTanggal(k);
   if(parsed){
     let hasil = [];
     if(parsed.tgl) hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(parsed.tgl));
     else if(parsed.tglDoang) hasil = semuaData.filter(j=> (j.tanggal||"").split("-")[2]===parsed.tglDoang);
-    if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
-    else { let j=`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+    if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
+    else { let j=`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
   }
   let namaKetemu = null;
   let best = semuaData.filter(j => (j.nama||"").toLowerCase().includes(k));
@@ -119,11 +134,9 @@ window.kirim = async function(){
   if(namaKetemu){
     let pesan = `Ketemu nih Bos! 👀`;
     if(namaKetemu.skor < 90) pesan = `Maksud Bos <b>${namaKetemu.tebakan.nama}</b> ya? Ini ketemu nih:`;
-    let j=`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return;
+    let j=`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return;
   }
-  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ let j=tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
-
-  // === PENJAGA HEMAT TOKEN - SUDAH DIBETULKAN, "siapa" DIBUANG ===
+  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ let j=tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
   const kataJadwal = ["jadwal", "besok", "hari ini", "lusa", "ada yang", "booking", "janji", "ketemu", "klien", "tampilin", "list", "semua", "tanggal", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu"];
   let iniPertanyaanJadwal = kataJadwal.some(kataKunci => k.includes(kataKunci));
   if(iniPertanyaanJadwal){
@@ -131,25 +144,24 @@ window.kirim = async function(){
       let hasil = [];
       if(parsed.tgl) hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(parsed.tgl));
       else if(parsed.tglDoang) hasil = semuaData.filter(j=> (j.tanggal||"").split("-")[2]===parsed.tglDoang);
-      if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
-      else { let j=`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+      if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
+      else { let j=`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
     }
     if(k.includes("besok")){
       let d = new Date(); d.setDate(d.getDate()+1);
       let tglBesok = d.toISOString().slice(0,10);
       let hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(tglBesok));
-      if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>besok</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
-      else { let j=`Besok kosong Bos, aman, bisa santai. 😎`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+      if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>besok</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
+      else { let j=`Besok kosong Bos, aman, bisa santai. 😎`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return; }
     }
     let j=tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`);
-    tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return;
+    tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); bicara(j); return;
   }
-  // === AKHIR PENJAGA ===
-  
   tambahChat("⏳ Sebentar Bos, aku tanya AI pintar dulu ya...", "bot");
   const jawabanAI = await tanyaGroqAI(kata);
   tambahChat(jawabanAI, "bot");
   simpanKeIngatan('Gadis', jawabanAI);
+  bicara(jawabanAI);
 }
 
 async function updateBesokDanPengingat(){
