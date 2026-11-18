@@ -1,10 +1,11 @@
-// OTAK - Yang fikir, ingat jadwal, tanya Groq
+// OTAK - Yang fikir, ingat jadwal, tanya Groq + ingat obrolan
 const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_lqUhFiFqnXZd6rdRFB7r0w_HD6xCJxM";
 const GROQ_API_KEY = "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";
 const GROQ_MODEL = "openai/gpt-oss-120b";
 let semuaData = [];
 let nungguKonfirmasiHapus = false;
+
 async function ambilData(){
   try{
     const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*&order=tanggal.asc", { headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
@@ -12,27 +13,56 @@ async function ambilData(){
     semuaData = Array.isArray(data) ? data : [];
   }catch(e){ semuaData = []; }
 }
-// ambilData();
-  async function tanyaGroqAI(pertanyaan){
+
+function simpanKeIngatan(siapa, omongan){
+  try{
+    let ing = JSON.parse(localStorage.getItem('ingatanGadis') || '[]');
+    ing.push({ siapa: siapa, omongan: omongan, waktu: Date.now() });
+    if(ing.length > 200) ing.shift();
+    localStorage.setItem('ingatanGadis', JSON.stringify(ing));
+  }catch(e){}
+}
+
+async function tanyaGroqAI(pertanyaan){
   let tanya = pertanyaan.toLowerCase();
   if(tanya.includes("jadwal") || tanya.includes("hari ini")){
     await ambilData();
   }
   try{
     let ringkasan = "";
-if(tanya.includes("jadwal") || tanya.includes("hari ini") || tanya.includes("besok")){
-  ringkasan = semuaData.slice(0,20).map(j=> `- ${j.nama} tanggal ${j.tanggal} jam ${j.jam||"-"}`).join("\n");
-}
+    if(tanya.includes("jadwal") || tanya.includes("hari ini") || tanya.includes("besok")){
+      ringkasan = semuaData.slice(0,20).map(j=> `- ${j.nama} tanggal ${j.tanggal} jam ${j.jam||"-"}`).join("\n");
+    }
+
+    // === INGATAN OBROLAN - BIAR BOLEH KIRA UMUR DLL ===
+    let ingatanLama = [];
+    try{ ingatanLama = JSON.parse(localStorage.getItem('ingatanGadis') || '[]'); }catch(e){ ingatanLama = []; }
+    let potong = ingatanLama.slice(-20);
+    let riwayat = potong.map(r => {
+      return { role: r.siapa === 'Bos' ? 'user' : 'assistant', content: r.omongan };
+    });
+
+    let perintahTxt = "";
+    try{
+      let pBos = JSON.parse(localStorage.getItem('perintahBos') || '[]');
+      if(pBos.length > 0) perintahTxt = "\n\nPERINTAH DARI BOS YANG WAJIB KAMU IKUTI:\n" + pBos.map((p,i)=>(i+1)+". "+p.perintah).join("\n");
+    }catch(e){}
+
+    let systemTxt = "Kamu adalah Mavix, asisten Bos yang ramah, pakai Bahasa Indonesia campur Melayu, panggil user 'Bos'. Kamu INGAT semua obrolan sebelumnya. Kalau Bos pernah bilang tanggal lahir, nama, kerja, dll, kamu pakai info itu untuk jawab dan hitung. Contoh: kalau Bos bilang lahir 1990 dan tanya umur, kamu hitung 2026 - 1990. Jangan bilang tidak tahu kalau info sudah ada di riwayat." + perintahTxt + "\nJadwal sekarang:\n" + ringkasan;
+
+    let semuaPesan = [{ role: "system", content: systemTxt }, ...riwayat, { role: "user", content: pertanyaan }];
+
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: GROQ_MODEL, messages: [ { role: "system", content: "Kamu adalah Mavix, asisten Bos yang ramah, pakai Bahasa Indonesia campur Melayu, panggil user 'Bos'. Jadwal sekarang:\n" + ringkasan }, { role: "user", content: pertanyaan } ], temperature: 0.7, max_tokens: 800 })
+      body: JSON.stringify({ model: GROQ_MODEL, messages: semuaPesan, temperature: 0.7, max_tokens: 800 })
     });
     const data = await res.json();
     if(data.error) return "Waduh Bos, AI-nya eror: " + data.error.message;
     return data.choices[0].message.content;
   }catch(e){ return "Waduh Bos, nggak bisa nyambung ke AI: " + e.message; }
 }
+
 function parseTanggal(k){
   const blnMap = {januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12",jan:"01",feb:"02",mar:"03",apr:"04",jun:"06",jul:"07",agu:"08",sep:"09",okt:"10",nov:"11",des:"12"};
   let m = k.match(/(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|sep|okt|nov|des)/);
@@ -51,11 +81,12 @@ function parseTanggal(k){
   if(m3 && k.includes("tanggal")) return {tglDoang:String(m3[1]).padStart(2,"0"), label:"tanggal "+m3[1]};
   return null;
 }
+
 window.kirim = async function(){
   const input = document.getElementById("cari");
   let kata = input.value.trim(); if(!kata) return;
   tambahChat(kata, "me"); input.value = "";
-  // jangan ambil data otomatis
+  simpanKeIngatan('Bos', kata);
   const k = kata.toLowerCase();
   if(nungguKonfirmasiHapus){
     if(k.includes("ya hapus") || k.includes("iya hapus") || k.includes("yakin hapus")){
@@ -71,16 +102,16 @@ window.kirim = async function(){
   }
   if(k.includes("cuma satu") || k.includes("cuma 1") || k.includes("satu aja")){ tambahChat("Iya Bos, bener, <b>cuma 1 aja</b> kok jadwalnya. 😁", "bot"); return; }
   if(k.includes("banyak kali") || k.includes("kok banyak") || k.includes("kenapa banyak") || k.includes("apanya")){ tambahChat("Eh nggak banyak kok Bos, <b>cuma 1 aja</b> itu. 😅<br>Maaf ya tadi aku nampilinnya berulang-ulang, makanya keliatan banyak.", "bot"); return; }
-  if(k.includes("halo")||k.includes("hai")||k==="hi"){ tambahChat("Halo juga Bos! 😁 Mau cek jadwal apa nih?", "bot"); return; }
-  if(k.includes("makasih")||k.includes("thanks")){ tambahChat("Siap Bos, sama-sama! 🙏", "bot"); return; }
-  if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){ tambahChat(`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊`, "bot"); return; }
+  if(k.includes("halo")||k.includes("hai")||k==="hi"){ let j="Halo juga Bos! 😁 Mau cek jadwal apa nih?"; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+  if(k.includes("makasih")||k.includes("thanks")){ let j="Siap Bos, sama-sama! 🙏"; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+  if(k.includes("berapa") && (k.includes("jadwal")||k.includes("ada"))){ let j=`Total ada <b>${semuaData.length} jadwal</b> di database Bos. 📊`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
   const parsed = parseTanggal(k);
   if(parsed){
     let hasil = [];
     if(parsed.tgl) hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(parsed.tgl));
     else if(parsed.tglDoang) hasil = semuaData.filter(j=> (j.tanggal||"").split("-")[2]===parsed.tglDoang);
-    if(hasil.length>0){ tambahChat(tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`), "bot"); return; }
-    else { tambahChat(`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`, "bot"); return; }
+    if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+    else { let j=`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
   }
   let namaKetemu = null;
   let best = semuaData.filter(j => (j.nama||"").toLowerCase().includes(k));
@@ -88,43 +119,39 @@ window.kirim = async function(){
   if(namaKetemu){
     let pesan = `Ketemu nih Bos! 👀`;
     if(namaKetemu.skor < 90) pesan = `Maksud Bos <b>${namaKetemu.tebakan.nama}</b> ya? Ini ketemu nih:`;
-    tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
+    let j=`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return;
   }
-  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
-  // === PENJAGA HEMAT TOKEN - JAWAB DARI DATABASE, JANGAN KE GROQ ===
-const kataJadwal = ["jadwal", "besok", "hari ini", "lusa", "siapa", "ada yang", "booking", "janji", "ketemu", "klien", "tampilin", "list", "semua", "tanggal", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu"];
+  if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ let j=tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
 
-let iniPertanyaanJadwal = kataJadwal.some(kataKunci => k.includes(kataKunci));
-
-if(iniPertanyaanJadwal){
-  // Kalau sudah ada tanggalnya, tampilkan yang tanggal itu
-  if(parsed){
-    let hasil = [];
-    if(parsed.tgl) hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(parsed.tgl));
-    else if(parsed.tglDoang) hasil = semuaData.filter(j=> (j.tanggal||"").split("-")[2]===parsed.tglDoang);
-    if(hasil.length>0){ tambahChat(tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`), "bot"); return; }
-    else { tambahChat(`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`, "bot"); return; }
+  // === PENJAGA HEMAT TOKEN - SUDAH DIBETULKAN, "siapa" DIBUANG ===
+  const kataJadwal = ["jadwal", "besok", "hari ini", "lusa", "ada yang", "booking", "janji", "ketemu", "klien", "tampilin", "list", "semua", "tanggal", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu"];
+  let iniPertanyaanJadwal = kataJadwal.some(kataKunci => k.includes(kataKunci));
+  if(iniPertanyaanJadwal){
+    if(parsed){
+      let hasil = [];
+      if(parsed.tgl) hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(parsed.tgl));
+      else if(parsed.tglDoang) hasil = semuaData.filter(j=> (j.tanggal||"").split("-")[2]===parsed.tglDoang);
+      if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+      else { let j=`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+    }
+    if(k.includes("besok")){
+      let d = new Date(); d.setDate(d.getDate()+1);
+      let tglBesok = d.toISOString().slice(0,10);
+      let hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(tglBesok));
+      if(hasil.length>0){ let j=tampilList(hasil, `Nih Bos, buat <b>besok</b> ada <b>${hasil.length} jadwal</b>:<br>`); tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+      else { let j=`Besok kosong Bos, aman, bisa santai. 😎`; tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return; }
+    }
+    let j=tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`);
+    tambahChat(j, "bot"); simpanKeIngatan('Gadis', j); return;
   }
-
-  // Kalau tidak ada tanggal, tapi nanya "besok" atau "hari ini", atau "semua"
-  if(k.includes("besok")){
-    let d = new Date(); d.setDate(d.getDate()+1);
-    let tglBesok = d.toISOString().slice(0,10);
-    let hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(tglBesok));
-    if(hasil.length>0){ tambahChat(tampilList(hasil, `Nih Bos, buat <b>besok</b> ada <b>${hasil.length} jadwal</b>:<br>`), "bot"); return; }
-    else { tambahChat(`Besok kosong Bos, aman, bisa santai. 😎`, "bot"); return; }
-  }
-
-  // Kalau nanya semua / list, tampilkan semua
-  tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot");
-  return;
-}
-// === AKHIR PENJAGA ===
+  // === AKHIR PENJAGA ===
   
   tambahChat("⏳ Sebentar Bos, aku tanya AI pintar dulu ya...", "bot");
   const jawabanAI = await tanyaGroqAI(kata);
   tambahChat(jawabanAI, "bot");
+  simpanKeIngatan('Gadis', jawabanAI);
 }
+
 async function updateBesokDanPengingat(){
   try{
     const besok = new Date(); besok.setDate(besok.getDate() + 1);
@@ -149,4 +176,3 @@ async function updateBesokDanPengingat(){
     box.innerHTML = "📋 <b>BESOK (" + tglBesok + "): " + data.length + " Klien</b><br>" + list;
   }catch(e){ console.log("Besok skip dulu", e); }
 }
-// setTimeout(updateBesokDanPengingat, 1000);
