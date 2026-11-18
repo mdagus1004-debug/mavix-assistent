@@ -1,6 +1,6 @@
-// TELINGA HP - Pakai telinga HP sendiri, macam hari tu. Auto dengar.
 let recognition = null;
 let telingaJalan = false;
+let sudahCekSupport = false;
 
 function buatTelingaHP(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -24,28 +24,38 @@ function buatTelingaHP(){
     let teks = event.results[0][0].transcript.trim();
     console.log("Dengar:", teks);
     if(!teks) return;
-    let rendah = teks.toLowerCase();
-    // Buang sampah HP suka tulis sendiri
-    if(rendah === "terima kasih" || rendah === "terima kasih." ) return;
+
+    // Bersihkan tanda baca di akhir
+    let bersih = teks.toLowerCase().replace(/[.,!?;:\s]+$/g, "").trim();
+    if(bersih === "terima kasih") return;
+
     document.getElementById("cari").value = teks;
-    // Kasih ke OTAK
-    kirim();
+    if(typeof kirim === "function") kirim();
   };
 
   r.onerror = function(e){
     console.log("Telinga error:", e.error);
-    // Kalau user tak ngomong lama, dia error no-speech, biar je, start balik
-    if(e.error === "not-allowed"){
-      document.getElementById("status").innerText = "Mic kena Block Bos, tekan gembok atas -> Allow Mic.";
+    if(e.error === "not-allowed" || e.error === "service-not-allowed"){
+      document.getElementById("status").innerText = 
+        "Mic kena Block Bos, tekan gembok atas → Allow Mic.";
       telingaJalan = false;
       document.getElementById("btnMic").textContent = "🎤";
       document.getElementById("btnMic").classList.remove("on");
     }
+    // no-speech / aborted / network → biarkan onend handle
   };
 
   r.onend = function(){
-    // INI KUNCINYA AUTO - Habis dengar, start balik sendiri
-   
+    if(telingaJalan){
+      // Delay kecil agar browser siap restart
+      setTimeout(()=>{
+        if(!telingaJalan) return;
+        try{ r.start(); }catch(e){ /* abaikan */ }
+      }, 300);
+    } else {
+      document.getElementById("btnMic").textContent = "🎤";
+      document.getElementById("btnMic").classList.remove("on");
+    }
   };
 
   return r;
@@ -53,10 +63,15 @@ function buatTelingaHP(){
 
 function mulaTelingaHP(){
   if(telingaJalan) return;
-  if(!recognition) recognition = buatTelingaHP();
+  if(!recognition && !sudahCekSupport){
+    sudahCekSupport = true;
+    recognition = buatTelingaHP();
+  }
   if(!recognition) return;
   telingaJalan = true;
-  try{ recognition.start(); }catch(e){}
+  try{ recognition.start(); }catch(e){ 
+    console.log("Gagal start:", e);
+  }
 }
 
 function toggleMic(){
@@ -71,7 +86,8 @@ function toggleMic(){
   }
 }
 
-// Auto jalan bila buka Mavix, macam hari tu
+// Jangan auto-start tanpa gesture — Chrome blokir.
 window.addEventListener("load", ()=>{
-  setTimeout(mulaTelingaHP, 1000);
+  document.getElementById("status").innerText = 
+    "Tekan 🎤 buat aktifkan auto-dengar Bos.";
 });
