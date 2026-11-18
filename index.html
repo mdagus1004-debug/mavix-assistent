@@ -14,7 +14,7 @@
 </head>
 <body>
 <div class="header">
-  <img src="mavix-icon192x192.png" alt="Mavix">
+  <img id="mavix" src="mavix-icon192x192.png" alt="Mavix" style="transition:0.2s;">
   <div><h2>MAVIX</h2><p>Asisten Pintar • Online</p></div>
 </div>
 <div id="besokBox">⏳ Memuat jadwal besok...</div>
@@ -32,5 +32,18 @@
 <script src="mulut.js"></script>
 <script src="telinga.js"></script>
 <script src="otak.js"></script>
+ <script>
+function mavixNgomong(ya){
+  let m = document.getElementById("mavix");
+  if(!m) return;
+  if(ya){
+    m.style.transform = "scale(1.15) rotate(-3deg)";
+    m.style.filter = "drop-shadow(0 0 20px #00ccff)";
+  } else {
+    m.style.transform = "scale(1)";
+    m.style.filter = "none";
+  }
+}
+</script> 
 </body>
 </html>
