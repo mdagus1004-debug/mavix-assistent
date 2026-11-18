@@ -19,7 +19,10 @@ async function ambilData(){
     await ambilData();
   }
   try{
-    const ringkasan = semuaData.slice(0,20).map(j=> `- ${j.nama} tanggal ${j.tanggal} jam ${j.jam||"-"}`).join("\n");
+    let ringkasan = "";
+if(tanya.includes("jadwal") || tanya.includes("hari ini") || tanya.includes("besok")){
+  ringkasan = semuaData.slice(0,20).map(j=> `- ${j.nama} tanggal ${j.tanggal} jam ${j.jam||"-"}`).join("\n");
+}
     const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
@@ -52,7 +55,7 @@ window.kirim = async function(){
   const input = document.getElementById("cari");
   let kata = input.value.trim(); if(!kata) return;
   tambahChat(kata, "me"); input.value = "";
-  if(semuaData.length===0){ tambahChat("⏳ Sebentar Bos, aku ambil dulu datanya...", "bot"); await ambilData(); }
+  // jangan ambil data otomatis
   const k = kata.toLowerCase();
   if(nungguKonfirmasiHapus){
     if(k.includes("ya hapus") || k.includes("iya hapus") || k.includes("yakin hapus")){
@@ -146,4 +149,4 @@ async function updateBesokDanPengingat(){
     box.innerHTML = "📋 <b>BESOK (" + tglBesok + "): " + data.length + " Klien</b><br>" + list;
   }catch(e){ console.log("Besok skip dulu", e); }
 }
-setTimeout(updateBesokDanPengingat, 1000);
+// setTimeout(updateBesokDanPengingat, 1000);
