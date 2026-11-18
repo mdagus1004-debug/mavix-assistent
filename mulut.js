@@ -1,93 +1,23 @@
-let recognition = null;
-let telingaJalan = false;
-let sudahCekSupport = false;
+(function() {
+  // ============ MULUT GADIS VIA PROXY - VERSI PERBAIKAN ============
+  let PROXY_GADIS = "https://mavix-speech.mdagus1004.workers.dev";
+  let audioMulut = null;
+  let antrianMulut = [];
+  let lagiNgomong = false;
+  let sesiBicara = 0;
+  let gagalProxyBeruntun = 0;
 
-function buatTelingaHP(){
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){
-    document.getElementById("status").innerText = "HP ni tak support telinga auto Bos, pakai Chrome ya.";
-    return null;
-  }
-  const r = new SR();
-  r.lang = "id-ID";
-  r.continuous = false;
-  r.interimResults = false;
-  r.maxAlternatives = 1;
+  function buatId(){ /* ... kode buatId ... */ }
+  function escapeSSML(s){ /* ... kode escapeSSML ... */ }
+  
+  // (Semua fungsi lainnya: bicaraEdgeViaProxy, bicaraHP, potongAyat, mainAntrian, bicara)
+  // ... taruh di sini ...
 
-  r.onstart = function(){
-    document.getElementById("btnMic").textContent = "🟢 AUTO";
-    document.getElementById("btnMic").classList.add("on");
-    document.getElementById("status").innerText = "Auto dengar... ngomong aja Bos.";
+  // ====== DAFTARKAN KE GLOBAL AGAR TOMBOL HTML BISA AKSES ======
+  window.tesSuara = function(){
+    bicara("Halo Bos, kenalin aku Gadis lewat proxy. Sekarang aku udah bisa ngomong di Chrome, gratis pula Bos.");
   };
 
-  r.onresult = function(event){
-    let teks = event.results[0][0].transcript.trim();
-    console.log("Dengar:", teks);
-    if(!teks) return;
+  window.bicara = bicara; // Ekspos juga kalau otak.js butuh memanggil fungsi ini
 
-    // Bersihkan tanda baca di akhir
-    let bersih = teks.toLowerCase().replace(/[.,!?;:\s]+$/g, "").trim();
-    if(bersih === "terima kasih") return;
-
-    document.getElementById("cari").value = teks;
-    if(typeof kirim === "function") kirim();
-  };
-
-  r.onerror = function(e){
-    console.log("Telinga error:", e.error);
-    if(e.error === "not-allowed" || e.error === "service-not-allowed"){
-      document.getElementById("status").innerText = 
-        "Mic kena Block Bos, tekan gembok atas → Allow Mic.";
-      telingaJalan = false;
-      document.getElementById("btnMic").textContent = "🎤";
-      document.getElementById("btnMic").classList.remove("on");
-    }
-    // no-speech / aborted / network → biarkan onend handle
-  };
-
-  r.onend = function(){
-    if(telingaJalan){
-      // Delay kecil agar browser siap restart
-      setTimeout(()=>{
-        if(!telingaJalan) return;
-        try{ r.start(); }catch(e){ /* abaikan */ }
-      }, 300);
-    } else {
-      document.getElementById("btnMic").textContent = "🎤";
-      document.getElementById("btnMic").classList.remove("on");
-    }
-  };
-
-  return r;
-}
-
-function mulaTelingaHP(){
-  if(telingaJalan) return;
-  if(!recognition && !sudahCekSupport){
-    sudahCekSupport = true;
-    recognition = buatTelingaHP();
-  }
-  if(!recognition) return;
-  telingaJalan = true;
-  try{ recognition.start(); }catch(e){ 
-    console.log("Gagal start:", e);
-  }
-}
-
-function toggleMic(){
-  if(telingaJalan){
-    telingaJalan = false;
-    try{ recognition.stop(); }catch(e){}
-    document.getElementById("btnMic").textContent = "🎤";
-    document.getElementById("btnMic").classList.remove("on");
-    document.getElementById("status").innerText = "Siap Bos...";
-  } else {
-    mulaTelingaHP();
-  }
-}
-
-// Jangan auto-start tanpa gesture — Chrome blokir.
-window.addEventListener("load", ()=>{
-  document.getElementById("status").innerText = 
-    "Tekan 🎤 buat aktifkan auto-dengar Bos.";
-});
+})(); // <--- JANGAN LUPA TUTUP KURUNG DI AKHIR
