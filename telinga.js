@@ -132,8 +132,10 @@ function buatTelinga(){
     if(bersih === "terima kasih") return;
     simpanIngatan('Bos', teks);
     if(cekPerintah(teks)) return;
+    let konteks = "";
+    if (window.dapatKonteksGadis) konteks = window.dapatKonteksGadis();
     let input = document.getElementById("cari");
-    if(input) input.value = teks;
+    if(input) input.value = konteks + "\n\nPertanyaan Bos: " + teks;
     if(typeof kirim === "function") kirim();
     else if(typeof kirimPesan === "function") kirimPesan();
     else if(typeof sendMessage === "function") sendMessage();
