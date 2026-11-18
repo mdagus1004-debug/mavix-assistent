@@ -1,5 +1,4 @@
 (function() {
-  // ============ MULUT GADIS VIA PROXY - VERSI PERBAIKAN ============
   let PROXY_GADIS = "https://mavix-speech.mdagus1004.workers.dev";
   let audioMulut = null;
   let antrianMulut = [];
@@ -153,7 +152,12 @@
 
   async function mainAntrian(){
     if(lagiNgomong) return;
-    if(antrianMulut.length === 0) return;
+    
+    if(antrianMulut.length === 0){ 
+      window.sedangBicara = false; 
+      return; 
+    }
+    
     lagiNgomong = true;
     const sesiSaatIni = sesiBicara;
 
@@ -177,6 +181,7 @@
 
     if(sesiSaatIni === sesiBicara){
       lagiNgomong = false;
+      if(antrianMulut.length === 0) window.sedangBicara = false; 
     }
   }
 
@@ -191,6 +196,8 @@
       .replace(/\b08\d{8,13}\b/g, "")
       .replace(/\s+/g, " ").trim();
     if(!teks) return;
+
+    window.sedangBicara = true; 
 
     sesiBicara++;
 
@@ -210,7 +217,6 @@
     mainAntrian();
   }
 
-  // ====== DAFTARKAN KE GLOBAL AGAR BISA DIAKSES HTML & OTAK.JS ======
   window.tesSuara = function(){
     bicara("Halo Bos, kenalin aku Gadis lewat proxy. Sekarang aku udah bisa ngomong di Chrome, gratis pula Bos.");
   };
