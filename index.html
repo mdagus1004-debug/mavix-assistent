@@ -11,7 +11,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mavix">
-<style>
+<style>apus
+  
   #chat{ height: calc(100vh - 260px) !important; overflow-y: auto !important; padding-bottom: 100px !important; }
   *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
   body{background:#0f172a;color:white;margin:0;padding:14px}
@@ -77,10 +78,11 @@ let recognition = null;
 async function ambilData(){
   try{
     const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*&order=tanggal.asc", { headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
-    semuaData = await res.json();
+    const data = await res.json();
+    semuaData = Array.isArray(data) ? data : [];
   }catch(e){ semuaData = []; }
 }
-ambilData();
+  ambilData();
 function formatIndo(tgl){
   if(!tgl) return "-";
   const bln = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
@@ -154,20 +156,12 @@ function hitungMirip(a,b){
   return Math.round(sama/Math.max(a.length,b.length)*100);
 }
 function cariNamaPintar(k){
-  let best=null, skorBest=0;
-  for(let j of semuaData){
-    let nama = (j.nama||"").toLowerCase();
-    for(let kata of k.split(" ")){
-      if(kata.length<3) continue;
-      let s = hitungMirip(kata, nama);
-      if(s>skorBest){ skorBest=s; best=j; }
-    }
-    if(nama.includes(k) || k.includes(nama)){ skorBest=100; best=j; }
-  }
-  if(best && skorBest>=55) return {data:semuaData.filter(j=>j.nama===best.nama), tebakan:best, skor:skorBest};
+  let best = semuaData.filter(j => (j.nama||"").toLowerCase().includes(k));
+  if(best.length > 0) return {data: best, tebakan: best[0], skor: 100};
   return null;
 }
-function parseTanggal(k){
+
+  function parseTanggal(k){
   const blnMap = {januari:"01",februari:"02",maret:"03",april:"04",mei:"05",juni:"06",juli:"07",agustus:"08",september:"09",oktober:"10",november:"11",desember:"12",jan:"01",feb:"02",mar:"03",apr:"04",jun:"06",jul:"07",agu:"08",sep:"09",okt:"10",nov:"11",des:"12"};
   let m = k.match(/(\d{1,2})\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|sep|okt|nov|des)/);
   if(m){
@@ -200,11 +194,13 @@ window.kirim = async function(){
   if(semuaData.length===0){ tambahChat("⏳ Sebentar Bos, aku ambil dulu datanya...", "bot"); await ambilData(); }
   const k = kata.toLowerCase();
   if(nungguKonfirmasiHapus){
-    if(k.includes("ya") || k.includes("hapus") || k.includes("iy")){
+    if(k.includes("ya hapus") || k.includes("iya hapus") || k.includes("yakin hapus")){
       tambahChat("Oke Bos, lagi aku hapus semua ya... ⏳", "bot");
       for(let j of semuaData){
-        await fetch(SUPABASE_URL + "/rest/v1/jadwal?id=eq." + j.id, { method:"DELETE", headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
-      }
+  if(j.id) {
+    await fetch(SUPABASE_URL + "/rest/v1/jadwal?id=eq." + j.id, { method:"DELETE", headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
+  }
+}
       semuaData = []; nungguKonfirmasiHapus = false;
       tambahChat("✅ Udah bersih Bos, semua jadwal udah aku hapus.", "bot"); return;
     } else {
@@ -257,7 +253,7 @@ async function updateBesokDanPengingat(){
     const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*&tanggal=eq."+tglBesok, { headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
     const data = await res.json();
     const box = document.getElementById('besokBox');
-    if(!data || data.length === 0){ box.innerHTML = "📅 <b>BESOK (" + tglBesok + "):</b> Kosong Bos. 😎"; return; }
+    if(!data || data.length === 0){ box.innerHTML = "📅 <b>BESOK (" +formatIndo(tglBesok) + "):</b> Kosong Bos. 😎"; return; }
     let list = data.map(d => {
       let nama = d.nama || d.nama_klien || 'Klien';
       let jam = d.jam || '-';
