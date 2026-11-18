@@ -132,16 +132,14 @@ window.tambahChat = function(teks, siapa){
   function bicara(teks){
   if(!("speechSynthesis" in window)) return;
   teks = String(teks || "")
-    .replace(/WA Kak[^\n]*/gi, "")
-    .replace(/WA[^\n]*/gi, "")
-    .replace(/Telpon[^\n]*/gi, "")
-    .replace(/Telepon[^\n]*/gi, "")
+    .replace(/\bWA Kak[^\n]*/gi, "")
+    .replace(/\bWA\b[^\n]*/gi, "")
+    .replace(/\bTelpon[^\n]*/gi, "")
+    .replace(/\bTelepon[^\n]*/gi, "")
     .replace(/https?:\/\/wa\.me\/\S+/gi, "")
     .replace(/\+62[\d\s\-()]+/g, "")
     .replace(/\b08\d{8,13}\b/g, "")
-    .replace(/[\u{1F600}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "")
     .replace(/\s+/g, " ").trim();
-        
   if(!teks) return;
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(teks);
