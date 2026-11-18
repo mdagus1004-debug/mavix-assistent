@@ -1,5 +1,5 @@
 // ============================================
-// telinga.js - MAVIX - 3 PENAPIS ANTI-GEMA
+// telinga.js - MAVIX - 3 PENAPIS ANTI-GEMA + INGATAN 200
 // ============================================
 
 let recognition = null;
@@ -12,6 +12,20 @@ let lagiNgomong = false; // PENAPIS 1 - Bendera Oren
 let teksTerakhirGadis = ""; // PENAPIS 3 - Simpan apa Gadis cakap
 let waktuGadisHabis = 0; // PENAPIS 2 - Bila Gadis habis cakap
 
+// ===== INGATAN GADIS - Simpan 200 cakap terakhir - LOCAL =====
+let ingatan = JSON.parse(localStorage.getItem('ingatanGadis') || '[]');
+
+function simpanIngatan(siapa, cakap) {
+  if(!cakap) return;
+  ingatan.push({ siapa: siapa, cakap: cakap, masa: Date.now() });
+  if (ingatan.length > 200) ingatan.shift(); // Kalau dah lebih 200, buang yang paling lama
+  localStorage.setItem('ingatanGadis', JSON.stringify(ingatan));
+}
+
+function ambilIngatan() {
+  return ingatan.slice(-200);
+}
+
 // ===== KUNCI MATI - TANGKAP SEMUA SUARA GADIS =====
 // Walau Boss panggil speak kat file lain pun, ni akan tangkap.
 (function(){
@@ -22,6 +36,9 @@ let waktuGadisHabis = 0; // PENAPIS 2 - Bila Gadis habis cakap
   window.speechSynthesis.speak = function(u){
     teksTerakhirGadis = (u.text || "").toLowerCase().trim();
     lagiNgomong = true;
+
+    // SIMPAN APA GADIS CAKAP
+    simpanIngatan('Gadis', u.text || "");
 
     let bendera = document.getElementById("bendera");
     if(bendera) bendera.style.display = "block";
@@ -137,6 +154,9 @@ function buatTelinga(){
 
     let bersih = teks.toLowerCase().replace(/[.,!?;:\s]+$/g, "").trim();
     if(bersih === "terima kasih") return;
+
+    // SIMPAN APA BOSS CAKAP
+    simpanIngatan('Boss', teks);
 
     // Hantar ke input Boss - Sesuaikan ID Boss kalau lain
     let input = document.getElementById("cari");
