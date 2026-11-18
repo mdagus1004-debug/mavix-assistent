@@ -3,6 +3,24 @@
 // true  = DATABASE NYALA, AI ambil data
 let PAKAI_DATABASE = false;
 // ===========================================
+// ================= SAKLAR MODE =================
+// "KERJA" = Pendek, max 150 kata, buat jadwal
+// "NGOBROL" = Panjang, max 400 kata, buat curhat / santai
+let MODE = "KERJA";
+// ===============================================
+
+function gantiMode(modeBaru){
+  modeBaru = modeBaru.toUpperCase();
+  if(modeBaru === "KERJA" || modeBaru === "NGOBROL"){
+    MODE = modeBaru;
+    if(MODE === "KERJA"){
+      bicara("Siap Bos, mode kerja aktif. Aku jawab pendek aja ya, langsung ke intinya.");
+    } else {
+      bicara("Asik, mode ngobrol aktif Bos. Sini cerita aja, aku temenin, nggak bakal aku potong-potong.");
+    }
+  }
+}
+window.gantiMode = gantiMode;
 
 (function() {
   let PROXY_GADIS = "https://mavix-speech.mdagus1004.workers.dev";
