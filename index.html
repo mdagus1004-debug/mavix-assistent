@@ -72,8 +72,9 @@
 <script>
 const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_lqUhFiFqnXZd6rdRFB7r0w_HD6xCJxM";
-const GROQ_API_KEY = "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";
+const GROQ_API_KEY = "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";
 const GROQ_MODEL = "openai/gpt-oss-120b";
+const WHISPER_MODEL = "whisper-large-v3-turbo";
   
 let semuaData = [];
 let nungguKonfirmasiHapus = false;
@@ -150,6 +151,93 @@ window.tambahChat = function(teks, siapa){
   window.speechSynthesis.speak(u);
 }
   window.tesSuara = function(){ bicara("Halo Bos, ini suara Mavix, udah bisa ya Bos"); }
+  
+let mediaRecorder = null;
+let potonganSuara = [];
+let lagiRekamWhisper = false;
+let timerDiam = null;
+let waktuTerakhirAdaSuara = Date.now();
+
+async function mulaiRekamWhisper(){
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    potonganSuara = [];
+
+    // Ini buat deteksi diam 2 detik
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const sumber = audioContext.createMediaStreamSource(stream);
+    const penganalisa = audioContext.createAnalyser();
+    penganalisa.fftSize = 512;
+    sumber.connect(penganalisa);
+    const dataSuara = new Uint8Array(penganalisa.frequencyBinCount);
+    waktuTerakhirAdaSuara = Date.now();
+
+    timerDiam = setInterval(() => {
+      penganalisa.getByteFrequencyData(dataSuara);
+      let total = 0;
+      for(let i=0; i<dataSuara.length; i++) total += dataSuara[i];
+      let rataRata = total / dataSuara.length;
+
+      if(rataRata > 15){
+        waktuTerakhirAdaSuara = Date.now();
+      }
+
+      if(Date.now() - waktuTerakhirAdaSuara > 2000){
+        clearInterval(timerDiam);
+        audioContext.close();
+        berhentiRekamWhisper();
+      }
+    }, 200);
+
+    mediaRecorder.ondataavailable = e => { if(e.data.size > 0) potonganSuara.push(e.data); };
+    mediaRecorder.onstop = async () => {
+      clearInterval(timerDiam);
+      const blob = new Blob(potonganSuara, { type: 'audio/webm' });
+      tambahChat("🎧 Sebentar Bos, aku dengarin pakai Whisper...", "bot");
+      const teks = await kirimKeWhisper(blob);
+      if(teks){
+        document.getElementById('cari').value = teks;
+        kirim();
+      } else {
+        tambahChat("Waduh Bos, nggak kedengeran, coba lagi ya.", "bot");
+      }
+      stream.getTracks().forEach(t => t.stop());
+    };
+    mediaRecorder.start();
+    lagiRekamWhisper = true;
+    tambahChat("🔴 Lagi rekam Bos... ngomong aja, kalau diam 2 detik aku kirim sendiri.", "bot");
+  }catch(e){
+    tambahChat("Waduh Bos, mic-nya nggak bisa dibuka: " + e.message, "bot");
+  }
+}
+
+function berhentiRekamWhisper(){
+  if(mediaRecorder && lagiRekamWhisper){
+    mediaRecorder.stop();
+    lagiRekamWhisper = false;
+  }
+}
+
+async function kirimKeWhisper(blobSuara){
+  try{
+    const form = new FormData();
+    form.append("file", blobSuara, "suara.webm");
+    form.append("model", WHISPER_MODEL);
+    form.append("language", "id");
+    form.append("response_format", "text");
+
+    const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + GROQ_API_KEY },
+      body: form
+    });
+    const data = await res.text();
+    if(!res.ok) return null;
+    return data.trim();
+  }catch(e){ return null; }
+}
+
   async function tanyaGroqAI(pertanyaan){
   try{
     const ringkasan = semuaData.slice(0,20).map(j=> `- ${j.nama} tanggal ${j.tanggal} jam ${j.jam||"-"}`).join("\n");
@@ -259,18 +347,15 @@ const jawabanAI = await tanyaGroqAI(kata);
 tambahChat(jawabanAI, "bot");
 }
 function toggleMic(){
-  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!Speech){ document.getElementById("status").innerText = "Chrome Bos belum support mic, update lagi ya Bos"; return; }
-  if(recognition){ recognition.stop(); return; }
-  recognition = new Speech();
-  recognition.lang = "id-ID"; recognition.interimResults = false;
-  recognition.onstart = () => { document.getElementById("btnMic").classList.add("on"); document.getElementById("btnMic").innerText = "⏹️ STOP"; document.getElementById("status").innerText = "🎤 Lagi dengerin... ngomong Bos..."; };
-  recognition.onresult = (e) => { let teks = e.results[0][0].transcript; document.getElementById("cari").value = teks; document.getElementById("status").innerText = "Siap Bos..."; setTimeout(()=> window.kirim(), 300); };
-  recognition.onend = () => { recognition = null; document.getElementById("btnMic").classList.remove("on"); document.getElementById("btnMic").innerText = "🎤"; document.getElementById("status").innerText = "Siap Bos..."; };
-  recognition.onerror = () => { recognition = null; document.getElementById("btnMic").classList.remove("on"); document.getElementById("btnMic").innerText = "🎤"; document.getElementById("status").innerText = "Nggak kedengeran Bos, coba lagi ya..."; };
-  recognition.start();
+  if(lagiRekamWhisper){
+    berhentiRekamWhisper();
+    document.getElementById("btnMic").classList.remove("on");
+    document.getElementById("btnMic").innerText = "🎤";
+    return;
+  }
+  mulaiRekamWhisper();
 }
-async function updateBesokDanPengingat(){
+  async function updateBesokDanPengingat(){
   try{
     const besok = new Date(); besok.setDate(besok.getDate() + 1);
     const tglBesok = besok.toISOString().slice(0,10);
