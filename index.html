@@ -11,103 +11,91 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="style.css">
-  <style>
-@keyframes mavixKelip{
+
+<style>
+/* ===== MAVIX KECIK ATAS ===== */
+#mavix{
+  width:100px;
+  cursor:pointer;
+  transition: transform 0.3s, filter 0.3s;
+  animation: mavixKelipAtas 4s infinite;
+}
+@keyframes mavixKelipAtas{
   0%, 92%, 100%{ transform: scaleY(1); }
   95%{ transform: scaleY(0.1); }
 }
-@keyframes mavixLompat{
+@keyframes mavixLompatAtas{
   0%{ transform: translateY(0) rotate(0deg) scale(1); }
   25%{ transform: translateY(-12px) rotate(-3deg) scale(1.05); }
   50%{ transform: translateY(0) rotate(3deg) scale(1); }
   75%{ transform: translateY(-8px) rotate(-2deg) scale(1.03); }
   100%{ transform: translateY(0) rotate(0deg) scale(1); }
 }
-#mavix{ animation: mavixKelip 4s infinite; }
-#mavix.ngomong{ animation: mavixLompat 0.5s infinite; filter:drop-shadow(0 0 20px #00ccff); }
-#mavix.lambai{ animation: mavixLompat 0.4s 3; }
-</style>
-<script>
-function mavixLambai(){
-  let m = document.getElementById("mavix");
-  if(!m) return;
-  m.classList.add("lambai");
-  setTimeout(()=> m.classList.remove("lambai"), 1200);
+#mavix.lambai{ animation: mavixLompatAtas 0.4s 3; }
+#mavix.ngomong{ animation: mavixLompatAtas 0.5s infinite; filter: drop-shadow(0 0 20px #00ccff); }
+
+/* ===== MAVIX BESAR TENGAH - SATU SAJA ===== */
+#mavixTengah{
+  width:500px;
+  max-width:85vw;
+  height:auto;
+  display:block;
+  margin:0 auto;
+  cursor:pointer;
+  filter: drop-shadow(0 0 25px #00ccff);
+  transition: transform 0.5s, filter 0.5s;
+  animation: mavixNafas 3s ease-in-out infinite;
 }
-</script>
+@keyframes mavixNafas{
+  0%,100%{ transform: translateY(0) scale(1); }
+  50%{ transform: translateY(-8px) scale(1.02); }
+}
+@keyframes mavixTerbang{
+  0%,100%{ transform: translateY(0) rotate(-1deg); }
+  50%{ transform: translateY(-20px) rotate(1deg); }
+}
+@keyframes mavixLambaiTengahAnim{
+  0%{ transform: rotate(0deg) translateY(0); }
+  25%{ transform: rotate(-5deg) translateY(-15px); }
+  50%{ transform: rotate(5deg) translateY(0); }
+  75%{ transform: rotate(-5deg) translateY(-10px); }
+  100%{ transform: rotate(0deg) translateY(0); }
+}
+@keyframes mavixDengar{
+  0%,100%{ transform: rotate(-4deg) scale(1.05); }
+  50%{ transform: rotate(4deg) scale(1.05); }
+}
+@keyframes mavixMikir{
+  0%,100%{ transform: translateY(0) rotate(0deg); }
+  50%{ transform: translateY(-8px) rotate(-2deg); }
+}
+@keyframes mavixNgomongTengah{
+  0%,100%{ transform: scale(1,1); }
+  50%{ transform: scale(1.04,0.96); }
+}
+#mavixTengah.dengar{ animation: mavixDengar 0.6s infinite; filter: drop-shadow(0 0 30px #00ff88); }
+#mavixTengah.mikir{ animation: mavixMikir 1s infinite; filter: drop-shadow(0 0 30px #ffcc00); }
+#mavixTengah.ngomong{ animation: mavixNgomongTengah 0.4s infinite; filter: drop-shadow(0 0 30px #00ccff); }
+#mavixTengah.terbang{ animation: mavixTerbang 2s infinite; }
+#mavixTengah.lambai{ animation: mavixLambaiTengahAnim 0.4s 3; }
+#mavixTengah.tidur{ animation: mavixNafas 4s infinite; filter: brightness(0.7) drop-shadow(0 0 10px #555); }
+</style>
 </head>
+
 <body>
 <div class="header">
-  <img id="mavix" src="mavix-full.png" onclick="mavixLambai()" alt="Mavix" style="width:100
-    px; cursor:pointer;">
+  <img id="mavix" src="mavix-full.png" onclick="mavixLambaiAtas()" alt="Mavix">
   <div><h2>MAVIX</h2><p>Asisten Pintar • Online</p></div>
 </div>
-  <style>
-#mavixTengah{ transition: transform 0.3s; }
-#mavixTengah.dengar{ animation: mavixDengar 0.6s infinite !important; filter: drop-shadow(0 0 30px #00ff88); }
-#mavixTengah.mikir{ animation: mavixMikir 1s infinite !important; filter: drop-shadow(0 0 30px #ffcc00); }
-#mavixTengah.ngomong{ animation: mavixNgomong 0.5s infinite !important; filter: drop-shadow(0 0 30px #00ccff); }
-@keyframes mavixDengar{ 0%,100%{ transform: rotate(-3deg) scale(1.05); } 50%{ transform: rotate(3deg) scale(1.05); } }
-@keyframes mavixMikir{ 0%,100%{ transform: translateY(0) rotate(0deg); } 50%{ transform: translateY(-8px) rotate(-2deg); } }
-@keyframes mavixNgomong{ 0%,100%{ transform: scale(1,1); } 50%{ transform: scale(1.03,0.97); } }
-</style>
 
-<script>
-// Ini otak dengan badan Mavix jadi satu, Bos
-function aturMavixDariStatus(){
-  let m = document.getElementById("mavixTengah");
-  let s = document.getElementById("status");
-  if(!m || !s) return;
-  let teks = (s.innerText || "").toLowerCase();
-  m.classList.remove("dengar","mikir","ngomong");
-  if(teks.includes("dengar") || teks.includes("mendengar") || teks.includes("mic") || teks.includes("dengarin")){
-    m.classList.add("dengar");
-  } else if(teks.includes("mikir") || teks.includes("berpikir") || teks.includes("cari") || teks.includes("tunggu") || teks.includes("memuat") || teks.includes("loading")){
-    m.classList.add("mikir");
-  } else if(teks.includes("bicara") || teks.includes("ngomong") || teks.includes("suara") || teks.includes("jawab") || teks.includes("mengucapkan")){
-    m.classList.add("ngomong");
-  }
-}
-// Tengok status setiap kali berubah, Bos
-let statusEl = document.getElementById("status");
-if(statusEl){
-  let pantau = new MutationObserver(aturMavixDariStatus);
-  pantau.observe(statusEl, { childList:true, characterData:true, subtree:true });
-  setInterval(aturMavixDariStatus, 500);
-}
-aturMavixDariStatus();
-</script>
-  <div style="width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px 0 10px 0; margin:0 auto; text-align:center;">
-  <img id="mavixTengah" src="mavix-full.png" onclick="mavixLambaiTengah()" alt="Mavix" style="width:500px; max-width:85vw; cursor:pointer; filter:drop-shadow(0 0 25px #00ccff);">
+<div style="width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px 0 10px 0; margin:0 auto; text-align:center;">
+  <img id="mavixTengah" src="mavix-full.png" onclick="mavixLambaiTengah()" alt="Mavix">
   <div style="color:white; font-size:14px; margin-top:8px;">Mavix ada di sini, Bos. Tekan saya.</div>
 </div>
 
-<style>
-@keyframes mavixKelipTengah{
-  0%, 92%, 100%{ transform: scaleY(1); }
-  95%{ transform: scaleY(0.1); }
-}
-@keyframes mavixLompatTengah{
-  0%{ transform: translateY(0) rotate(0deg); }
-  25%{ transform: translateY(-15px) rotate(-3deg); }
-  50%{ transform: translateY(0) rotate(3deg); }
-  75%{ transform: translateY(-10px) rotate(-2deg); }
-  100%{ transform: translateY(0) rotate(0deg); }
-}
-#mavixTengah{ animation: mavixKelipTengah 4s infinite; }
-#mavixTengah.lambai{ animation: mavixLompatTengah 0.4s 3; }
-</style>
-
-<script>
-function mavixLambaiTengah(){
-  let m = document.getElementById("mavixTengah");
-  if(!m) return;
-  m.classList.add("lambai");
-  setTimeout(()=> m.classList.remove("lambai"), 1200);
-}
-</script>
 <div id="besokBox">⏳ Memuat jadwal besok...</div>
 <div id="chat"><div class="bubble bot">Halo Bos! 😁 Mau cek jadwal apa?</div></div>
+
 <div class="row">
   <input id="cari" placeholder="Tanya apa aja Bos..." onkeydown="if(event.key==='Enter') kirim()">
   <button id="btnMic" onclick="toggleMic()">🎤</button>
@@ -117,42 +105,16 @@ function mavixLambaiTengah(){
   <button id="btnSuara" onclick="tesSuara()" style="flex:1">🔊 TES SUARA</button>
 </div>
 <div class="status" id="status">Siap Bos...</div>
+
 <script src="mata.js"></script>
 <script src="mulut.js"></script>
 <script src="telinga.js"></script>
 <script src="otak.js"></script>
- <script>
-function mavixNgomong(ya){
-  let m = document.getElementById("mavix");
-  if(!m) return;
-  if(ya){
-    m.style.transform = "scale(1.15) rotate(-3deg)";
-    m.style.filter = "drop-shadow(0 0 20px #00ccff)";
-  } else {
-    m.style.transform = "scale(1)";
-    m.style.filter = "none";
-  }
-}
-</script> 
-  <style>
-#mavixTengah{ transition: transform 0.5s, filter 0.5s; animation: mavixNafas 3s infinite; }
-@keyframes mavixNafas{ 0%,100%{ transform: translateY(0) scale(1); } 50%{ transform: translateY(-8px) scale(1.02); } }
-@keyframes mavixKedip{ 0%,92%,100%{ transform: scaleY(1); } 95%{ transform: scaleY(0.1); } }
-@keyframes mavixTerbang{ 0%,100%{ transform: translateY(0) rotate(-1deg); } 50%{ transform: translateY(-20px) rotate(1deg); } }
-@keyframes mavixLambai{ 0%{ transform: rotate(0deg) translateY(0); } 25%{ transform: rotate(-5deg) translateY(-15px); } 50%{ transform: rotate(5deg) translateY(0); } 75%{ transform: rotate(-5deg) translateY(-10px); } 100%{ transform: rotate(0deg) translateY(0); } }
-@keyframes mavixDengar{ 0%,100%{ transform: rotate(-4deg) scale(1.05); } 50%{ transform: rotate(4deg) scale(1.05); } }
-@keyframes mavixMikir{ 0%,100%{ transform: translateY(0) rotate(0deg); } 50%{ transform: translateY(-8px) rotate(-2deg); } }
-@keyframes mavixNgomong{ 0%,100%{ transform: scale(1,1); } 50%{ transform: scale(1.04,0.96); } }
-#mavixTengah.dengar{ animation: mavixDengar 0.6s infinite !important; filter: drop-shadow(0 0 30px #00ff88); }
-#mavixTengah.mikir{ animation: mavixMikir 1s infinite !important; filter: drop-shadow(0 0 30px #ffcc00); }
-#mavixTengah.ngomong{ animation: mavixNgomong 0.4s infinite !important; filter: drop-shadow(0 0 30px #00ccff); }
-#mavixTengah.terbang{ animation: mavixTerbang 2s infinite !important; }
-#mavixTengah.lambai{ animation: mavixLambai 0.4s 3 !important; }
-#mavixTengah.tidur{ animation: mavixNafas 4s infinite !important; filter: brightness(0.7) drop-shadow(0 0 10px #555); transform: translateY(10px); }
-</style>
 
 <script>
+/* ===== SEMUA OTAK MAVIX - SATU SAJA ===== */
 let mavixTidurTimer;
+
 function mavixResetTidur(){
   let m = document.getElementById("mavixTengah");
   if(!m) return;
@@ -160,14 +122,37 @@ function mavixResetTidur(){
   clearTimeout(mavixTidurTimer);
   mavixTidurTimer = setTimeout(()=>{ m.classList.add("tidur"); }, 10000);
 }
-function mavixLambaiTengah(){
-  let m = document.getElementById("mavixTengah");
+
+function mavixLambaiAtas(){
+  let m = document.getElementById("mavix");
   if(!m) return;
-  m.classList.remove("lambai"); void m.offsetWidth; m.classList.add("lambai");
-  m.classList.add("terbang");
+  m.classList.remove("lambai");
+  void m.offsetWidth;
+  m.classList.add("lambai");
   setTimeout(()=> m.classList.remove("lambai"), 1200);
   mavixResetTidur();
 }
+
+function mavixLambaiTengah(){
+  let m = document.getElementById("mavixTengah");
+  if(!m) return;
+  m.classList.remove("lambai");
+  void m.offsetWidth;
+  m.classList.add("lambai", "terbang");
+  setTimeout(()=>{ m.classList.remove("lambai"); }, 1200);
+  mavixResetTidur();
+}
+
+function mavixNgomongAtas(ya){
+  let m = document.getElementById("mavix");
+  if(!m) return;
+  if(ya){
+    m.classList.add("ngomong");
+  } else {
+    m.classList.remove("ngomong");
+  }
+}
+
 function aturMavixDariStatus(){
   let m = document.getElementById("mavixTengah");
   let s = document.getElementById("status");
@@ -183,12 +168,14 @@ function aturMavixDariStatus(){
   }
   mavixResetTidur();
 }
-let statusEl2 = document.getElementById("status");
-if(statusEl2){
-  let pantau2 = new MutationObserver(aturMavixDariStatus);
-  pantau2.observe(statusEl2, { childList:true, characterData:true, subtree:true });
+
+let statusEl = document.getElementById("status");
+if(statusEl){
+  let pantau = new MutationObserver(aturMavixDariStatus);
+  pantau.observe(statusEl, { childList:true, characterData:true, subtree:true });
   setInterval(aturMavixDariStatus, 500);
 }
+
 document.addEventListener("click", mavixResetTidur);
 document.addEventListener("keydown", mavixResetTidur);
 mavixResetTidur();
