@@ -13,6 +13,18 @@
 <link rel="stylesheet" href="style.css">
 
 <style>
+  /* ==== ORB HIDUP MAVIX ==== */
+.orb{ width:110px; height:110px; border-radius:50%; margin:10px auto;
+  background: radial-gradient(circle at 30% 30%, #6ee7ff, #2563eb, #1e1b4b);
+  box-shadow: 0 0 40px #3b82f6; }
+.orb.idle{ animation: napas 2.5s ease-in-out infinite; }
+.orb.listening{ animation: dengar 0.7s ease-in-out infinite; background: radial-gradient(circle at 30% 30%, #86efac, #16a34a, #052e16); box-shadow: 0 0 50px #22c55e; }
+.orb.thinking{ animation: mikir 0.8s linear infinite; background: radial-gradient(circle at 30% 30%, #fde68a, #f59e0b, #451a03); box-shadow: 0 0 50px #f59e0b; }
+.orb.speaking{ animation: cakap 0.4s ease-in-out infinite; background: radial-gradient(circle at 30% 30%, #fda4af, #db2777, #4a044e); box-shadow: 0 0 60px #ec4899; }
+@keyframes napas{ 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
+@keyframes dengar{ 0%,100%{transform:scale(1)} 50%{transform:scale(1.25)} }
+@keyframes mikir{ 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+@keyframes cakap{ 0%,100%{transform:scale(1)} 50%{transform:scale(1.3)} }
 /* ===== MAVIX KECIK ATAS ===== */
 #mavix{
   width:100px;
@@ -93,6 +105,9 @@
   <div style="color:white; font-size:14px; margin-top:8px;">Mavix ada di sini, Bos. Tekan saya.</div>
 </div>
 
+<div id="layar-hidup" style="text-align:center;">
+<div id="orb" class="orb idle"></div>
+</div>
 <div id="besokBox">⏳ Memuat jadwal besok...</div>
 <div id="chat"><div class="bubble bot">Halo Bos! 😁 Mau cek jadwal apa?</div></div>
 
