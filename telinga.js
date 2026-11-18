@@ -1,93 +1,79 @@
-// TELINGA - Yang dengar aja, dengar -> kasih ke OTAK
-const GROQ_API_KEY_TELINGA = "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";
-let autoWhisperJalan = false;
-let mediaRecorderWhisper = null;
-let audioChunksWhisper = [];
-let audioContextMic = null;
-let analyserMic = null;
-let timerDiam = null;
-let lagiProsesWhisper = false;
-async function mulaAutoWhisper(){
-  if(autoWhisperJalan) return;
-  autoWhisperJalan = true;
-  document.getElementById("btnMic").textContent = "🟢 AUTO";
-  document.getElementById("btnMic").classList.add("on");
-  document.getElementById("status").innerText = "Auto dengar... ngomong aja Bos, aku balas sendiri.";
-  rakamSatuPusingan();
-}
-async function rakamSatuPusingan(){
-  if(!autoWhisperJalan) return;
-  try{
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    audioContextMic = new (window.AudioContext || window.webkitAudioContext)();
-    const source = audioContextMic.createMediaStreamSource(stream);
-    analyserMic = audioContextMic.createAnalyser();
-    analyserMic.fftSize = 512;
-    source.connect(analyserMic);
-    audioChunksWhisper = [];
-    mediaRecorderWhisper = new MediaRecorder(stream);
-    mediaRecorderWhisper.ondataavailable = e => { if(e.data.size > 0) audioChunksWhisper.push(e.data); };
-    mediaRecorderWhisper.onstop = () => {
-      stream.getTracks().forEach(t => t.stop());
-      if(audioContextMic) audioContextMic.close();
-      if(audioChunksWhisper.length > 0) kirimKeWhisper();
-      else if(autoWhisperJalan) setTimeout(rakamSatuPusingan, 300);
-    };
-    mediaRecorderWhisper.start();
-    cekDiam();
-  }catch(e){ document.getElementById("status").innerText = "Mic tak dapat izin Bos, tekan Allow ya."; }
-}
-function cekDiam(){
-  if(!autoWhisperJalan || !mediaRecorderWhisper) return;
-  if(mediaRecorderWhisper.state !== "recording") return;
-  const data = new Uint8Array(analyserMic.fftSize);
-  analyserMic.getByteTimeDomainData(data);
-  let kuat = 0;
-  for(let i=0;i<data.length;i++){ let v = (data[i]-128)/128; kuat += v*v; }
-  kuat = Math.sqrt(kuat/data.length);
-  if(kuat > 0.02){
-    clearTimeout(timerDiam);
-    timerDiam = setTimeout(()=>{ if(mediaRecorderWhisper && mediaRecorderWhisper.state === "recording") mediaRecorderWhisper.stop(); }, 1200);
+// TELINGA HP - Pakai telinga HP sendiri, macam hari tu. Auto dengar.
+let recognition = null;
+let telingaJalan = false;
+
+function buatTelingaHP(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){
+    document.getElementById("status").innerText = "HP ni tak support telinga auto Bos, pakai Chrome ya.";
+    return null;
   }
-  if(autoWhisperJalan && mediaRecorderWhisper && mediaRecorderWhisper.state === "recording") requestAnimationFrame(cekDiam);
-}
-async function kirimKeWhisper(){
-  if(lagiProsesWhisper) return;
-  lagiProsesWhisper = true;
-  const blob = new Blob(audioChunksWhisper, { type: "audio/webm" });
-  if(blob.size < 3000){
-    lagiProsesWhisper = false;
-    if(autoWhisperJalan){ document.getElementById("status").innerText = "Auto dengar... ngomong aja Bos."; setTimeout(rakamSatuPusingan, 300); }
-    return;
-  }
-  const form = new FormData();
-  form.append("file", blob, "suara.webm");
-  form.append("model", "whisper-large-v3-turbo");
-  form.append("language", "id");
-  try{
-    document.getElementById("status").innerText = "🎧 Sebentar Bos, aku dengerin...";
-    const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { "Authorization": "Bearer " + GROQ_API_KEY_TELINGA }, body: form });
-    const data = await res.json();
-    let teks = (data.text || "").trim();
+  const r = new SR();
+  r.lang = "id-ID";
+  r.continuous = false;
+  r.interimResults = false;
+  r.maxAlternatives = 1;
+
+  r.onstart = function(){
+    document.getElementById("btnMic").textContent = "🟢 AUTO";
+    document.getElementById("btnMic").classList.add("on");
+    document.getElementById("status").innerText = "Auto dengar... ngomong aja Bos.";
+  };
+
+  r.onresult = function(event){
+    let teks = event.results[0][0].transcript.trim();
+    console.log("Dengar:", teks);
+    if(!teks) return;
     let rendah = teks.toLowerCase();
-    if(!teks || rendah === "terima kasih." || rendah === "terima kasih" || rendah.includes("terima kasih telah menonton")){
-      document.getElementById("status").innerText = "Auto dengar... ngomong aja Bos.";
-    } else {
-      document.getElementById("cari").value = teks;
-      kirim();
+    // Buang sampah HP suka tulis sendiri
+    if(rendah === "terima kasih" || rendah === "terima kasih." ) return;
+    document.getElementById("cari").value = teks;
+    // Kasih ke OTAK
+    kirim();
+  };
+
+  r.onerror = function(e){
+    console.log("Telinga error:", e.error);
+    // Kalau user tak ngomong lama, dia error no-speech, biar je, start balik
+    if(e.error === "not-allowed"){
+      document.getElementById("status").innerText = "Mic kena Block Bos, tekan gembok atas -> Allow Mic.";
+      telingaJalan = false;
+      document.getElementById("btnMic").textContent = "🎤";
+      document.getElementById("btnMic").classList.remove("on");
     }
-  }catch(e){ document.getElementById("status").innerText = "Mic error Bos, coba lagi."; }
-  lagiProsesWhisper = false;
-  if(autoWhisperJalan){ document.getElementById("status").innerText = "Auto dengar... ngomong aja Bos."; setTimeout(rakamSatuPusingan, 500); }
+  };
+
+  r.onend = function(){
+    // INI KUNCINYA AUTO - Habis dengar, start balik sendiri
+    if(telingaJalan){
+      setTimeout(()=>{ try{ r.start(); }catch(e){} }, 300);
+    }
+  };
+
+  return r;
 }
+
+function mulaTelingaHP(){
+  if(telingaJalan) return;
+  if(!recognition) recognition = buatTelingaHP();
+  if(!recognition) return;
+  telingaJalan = true;
+  try{ recognition.start(); }catch(e){}
+}
+
 function toggleMic(){
-  if(autoWhisperJalan){
-    autoWhisperJalan = false;
-    clearTimeout(timerDiam);
-    if(mediaRecorderWhisper && mediaRecorderWhisper.state === "recording") mediaRecorderWhisper.stop();
+  if(telingaJalan){
+    telingaJalan = false;
+    try{ recognition.stop(); }catch(e){}
     document.getElementById("btnMic").textContent = "🎤";
     document.getElementById("btnMic").classList.remove("on");
     document.getElementById("status").innerText = "Siap Bos...";
-  } else { mulaAutoWhisper(); }
+  } else {
+    mulaTelingaHP();
+  }
 }
-window.addEventListener("load", ()=>{ setTimeout(mulaAutoWhisper, 1000); });
+
+// Auto jalan bila buka Mavix, macam hari tu
+window.addEventListener("load", ()=>{
+  setTimeout(mulaTelingaHP, 1000);
+});
