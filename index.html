@@ -11,10 +11,34 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="style.css">
+  <style>
+@keyframes mavixKelip{
+  0%, 92%, 100%{ transform: scaleY(1); }
+  95%{ transform: scaleY(0.1); }
+}
+@keyframes mavixLompat{
+  0%{ transform: translateY(0) rotate(0deg) scale(1); }
+  25%{ transform: translateY(-12px) rotate(-3deg) scale(1.05); }
+  50%{ transform: translateY(0) rotate(3deg) scale(1); }
+  75%{ transform: translateY(-8px) rotate(-2deg) scale(1.03); }
+  100%{ transform: translateY(0) rotate(0deg) scale(1); }
+}
+#mavix{ animation: mavixKelip 4s infinite; }
+#mavix.ngomong{ animation: mavixLompat 0.5s infinite; filter:drop-shadow(0 0 20px #00ccff); }
+#mavix.lambai{ animation: mavixLompat 0.4s 3; }
+</style>
+<script>
+function mavixLambai(){
+  let m = document.getElementById("mavix");
+  if(!m) return;
+  m.classList.add("lambai");
+  setTimeout(()=> m.classList.remove("lambai"), 1200);
+}
+</script>
 </head>
 <body>
 <div class="header">
-  <img id="mavix" src="mavix-icon192x192.png" alt="Mavix" style="transition:0.2s;">
+  <img id="mavix" src="mavix-full.png" onclick="mavixLambai()" alt="Mavix" style="width:120px; cursor:pointer;">
   <div><h2>MAVIX</h2><p>Asisten Pintar • Online</p></div>
 </div>
 <div id="besokBox">⏳ Memuat jadwal besok...</div>
