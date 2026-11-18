@@ -41,6 +41,35 @@ function mavixLambai(){
   <img id="mavix" src="mavix-full.png" onclick="mavixLambai()" alt="Mavix" style="width:120px; cursor:pointer;">
   <div><h2>MAVIX</h2><p>Asisten Pintar • Online</p></div>
 </div>
+  <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px 0 10px 0;">
+  <img id="mavixTengah" src="mavix-full.png" onclick="mavixLambaiTengah()" alt="Mavix" style="width:280px; max-width:85vw; cursor:pointer; filter:drop-shadow(0 0 25px #00ccff);">
+  <div style="color:white; font-size:14px; margin-top:8px;">Mavix ada di sini, Bos. Tekan saya.</div>
+</div>
+
+<style>
+@keyframes mavixKelipTengah{
+  0%, 92%, 100%{ transform: scaleY(1); }
+  95%{ transform: scaleY(0.1); }
+}
+@keyframes mavixLompatTengah{
+  0%{ transform: translateY(0) rotate(0deg); }
+  25%{ transform: translateY(-15px) rotate(-3deg); }
+  50%{ transform: translateY(0) rotate(3deg); }
+  75%{ transform: translateY(-10px) rotate(-2deg); }
+  100%{ transform: translateY(0) rotate(0deg); }
+}
+#mavixTengah{ animation: mavixKelipTengah 4s infinite; }
+#mavixTengah.lambai{ animation: mavixLompatTengah 0.4s 3; }
+</style>
+
+<script>
+function mavixLambaiTengah(){
+  let m = document.getElementById("mavixTengah");
+  if(!m) return;
+  m.classList.add("lambai");
+  setTimeout(()=> m.classList.remove("lambai"), 1200);
+}
+</script>
 <div id="besokBox">⏳ Memuat jadwal besok...</div>
 <div id="chat"><div class="bubble bot">Halo Bos! 😁 Mau cek jadwal apa?</div></div>
 <div class="row">
