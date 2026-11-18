@@ -1,24 +1,24 @@
 // ============================================
-// telinga.js - MAVIX - 3 PENAPIS ANTI-GEMA + INGATAN 200
+// telinga.js - MAVIX - 3 FILTER ANTI-GEMA + INGATAN 200 + PERINTAH
 // ============================================
 
 let recognition = null;
 let telingaJalan = false;
-let micMahuJalan = false;
-let sedangMula = false;
+let micMauJalan = false;
+let sedangMulai = false;
 
-// 3 PENAPIS
-let lagiNgomong = false; // PENAPIS 1 - Bendera Oren
-let teksTerakhirGadis = ""; // PENAPIS 3 - Simpan apa Gadis cakap
-let waktuGadisHabis = 0; // PENAPIS 2 - Bila Gadis habis cakap
+// 3 FILTER
+let lagiNgomong = false; // FILTER 1 - Bendera Oren
+let teksTerakhirGadis = ""; // FILTER 3 - Simpan apa yang Gadis omongin
+let waktuGadisSelesai = 0; // FILTER 2 - Kapan Gadis selesai ngomong
 
-// ===== INGATAN GADIS - Simpan 200 cakap terakhir - LOCAL =====
+// ===== INGATAN GADIS - Simpan 200 percakapan terakhir =====
 let ingatan = JSON.parse(localStorage.getItem('ingatanGadis') || '[]');
 
-function simpanIngatan(siapa, cakap) {
-  if(!cakap) return;
-  ingatan.push({ siapa: siapa, cakap: cakap, masa: Date.now() });
-  if (ingatan.length > 200) ingatan.shift(); // Kalau dah lebih 200, buang yang paling lama
+function simpanIngatan(siapa, omongan) {
+  if(!omongan) return;
+  ingatan.push({ siapa: siapa, omongan: omongan, waktu: Date.now() });
+  if (ingatan.length > 200) ingatan.shift(); // Kalau sudah lebih dari 200, buang yang paling lama
   localStorage.setItem('ingatanGadis', JSON.stringify(ingatan));
 }
 
@@ -26,8 +26,36 @@ function ambilIngatan() {
   return ingatan.slice(-200);
 }
 
+// ===== SIMPAN PERINTAH BOS - Laci Khusus =====
+let perintahBos = JSON.parse(localStorage.getItem('perintahBos') || '[]');
+
+function simpanPerintah(perintah) {
+  perintahBos.push({ perintah: perintah, waktu: Date.now() });
+  if (perintahBos.length > 50) perintahBos.shift(); // Simpan 50 perintah saja
+  localStorage.setItem('perintahBos', JSON.stringify(perintahBos));
+  console.log("✅ PERINTAH DISIMPAN:", perintah);
+}
+
+function ambilPerintah() {
+  return perintahBos;
+}
+
+function cekPerintah(teks) {
+  let t = teks.toLowerCase();
+  // Kalau Bos ngomong ada kata ini, dia anggap itu perintah
+  if (t.includes("ingat ya") || t.includes("simpan perintah") || t.includes("jangan lupa") || t.includes("mulai sekarang") || t.includes("tolong ingat")) {
+    simpanPerintah(teks);
+    // Gadis langsung jawab, dia sudah simpan
+    setTimeout(() => {
+      gadisNgomong("Oke Bos, sudah disimpan. Gadis ingat kok.");
+    }, 500);
+    return true;
+  }
+  return false;
+}
+
 // ===== KUNCI MATI - TANGKAP SEMUA SUARA GADIS =====
-// Walau Boss panggil speak kat file lain pun, ni akan tangkap.
+// Walaupun Bos panggil speak di file lain, ini akan menangkapnya.
 (function(){
   if(window._telingaSudahKunci) return;
   window._telingaSudahKunci = true;
@@ -37,15 +65,15 @@ function ambilIngatan() {
     teksTerakhirGadis = (u.text || "").toLowerCase().trim();
     lagiNgomong = true;
 
-    // SIMPAN APA GADIS CAKAP
+    // SIMPAN APA YANG GADIS OMONGIN
     simpanIngatan('Gadis', u.text || "");
 
     let bendera = document.getElementById("bendera");
     if(bendera) bendera.style.display = "block";
     let status = document.getElementById("status");
-    if(status){ status.textContent = "🔇 Gadis tengah cakap... Mic diam"; status.className = "mic-mati"; }
+    if(status){ status.textContent = "🔇 Gadis lagi ngomong... Mic diam"; status.className = "mic-mati"; }
 
-    console.log("🔇 GADIS MULA CAKAP, MIC DIAM:", teksTerakhirGadis);
+    console.log("🔇 GADIS MULAI NGOMONG, MIC DIAM:", teksTerakhirGadis);
 
     try{ if(recognition) recognition.stop(); }catch(e){}
 
@@ -53,13 +81,13 @@ function ambilIngatan() {
     let onerrorAsal = u.onerror;
 
     u.onend = function(e){
-      waktuGadisHabis = Date.now();
-      // Tunggu 1200ms bagi gema loudspeaker habis kat HP
+      waktuGadisSelesai = Date.now();
+      // Tunggu 1200ms supaya gema loudspeaker habis di HP
       setTimeout(()=>{
         lagiNgomong = false;
         if(bendera) bendera.style.display = "none";
-        console.log("🔊 GADIS HABIS, MIC BOLEH DENGAR BALIK");
-        if(micMahuJalan) mulaTelingaHP();
+        console.log("🔊 GADIS SELESAI, MIC BISA DENGAR LAGI");
+        if(micMauJalan) mulaiTelingaHP();
       }, 1200);
       if(onendAsal) onendAsal(e);
     };
@@ -72,8 +100,8 @@ function ambilIngatan() {
   };
 })();
 
-// Fungsi untuk Gadis cakap - panggil dari file lain pun boleh
-function gadisCakap(teks){
+// Fungsi untuk Gadis ngomong - bisa dipanggil dari file lain
+function gadisNgomong(teks){
   window.speechSynthesis.cancel();
   let u = new SpeechSynthesisUtterance(teks);
   u.lang = "id-ID";
@@ -82,11 +110,14 @@ function gadisCakap(teks){
   window.speechSynthesis.speak(u);
 }
 
+// Biar file lama yang masih panggil gadisCakap tidak error
+function gadisCakap(teks){ gadisNgomong(teks); }
+
 // ===== BUAT TELINGA =====
 function buatTelinga(){
   let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if(!SR){
-    alert("Buka pakai Google Chrome Boss, browser ni tak support mic auto.");
+    alert("Buka pakai Google Chrome Bos, browser ini tidak support mic otomatis.");
     return null;
   }
   let r = new SR();
@@ -96,43 +127,43 @@ function buatTelinga(){
 
   r.onstart = function(){
     telingaJalan = true;
-    sedangMula = false;
+    sedangMulai = false;
     let s = document.getElementById("status");
-    if(s){ s.textContent = "🟢 Auto dengar... Cakap je Boss"; s.className = "mic-hidup"; }
+    if(s){ s.textContent = "🟢 Otomatis dengerin... Ngomong aja Bos"; s.className = "mic-hidup"; }
     let b = document.getElementById("btnMic");
     if(b){ b.textContent = "🟢 AUTO"; b.classList.remove("off"); }
   };
 
   r.onend = function(){
     telingaJalan = false;
-    sedangMula = false;
-    if(micMahuJalan && !lagiNgomong){
-      setTimeout(()=>{ mulaTelingaHP(); }, 300);
+    sedangMulai = false;
+    if(micMauJalan && !lagiNgomong){
+      setTimeout(()=>{ mulaiTelingaHP(); }, 300);
     }
   };
 
   r.onerror = function(e){
-    sedangMula = false;
+    sedangMulai = false;
     telingaJalan = false;
     if(e.error === "not-allowed"){
-      alert("Mic kena block! Pergi Chrome > Settings > Site Settings > Microphone > Allow");
-      micMahuJalan = false;
+      alert("Mic kena blok! Pergi ke Chrome > Setelan > Setelan Situs > Mikrofon > Izinkan");
+      micMauJalan = false;
     }
   };
 
   r.onresult = function(event){
-    // ===== 3 PENAPIS ANTI-GEMA =====
+    // ===== 3 FILTER ANTI-GEMA =====
 
-    // PENAPIS 1 - BENDERA
+    // FILTER 1 - BENDERA
     if(lagiNgomong) return;
 
-    // PENAPIS 2 - MASA - Baru 1.5 saat lepas Gadis habis, masih gema
-    if(Date.now() - waktuGadisHabis < 1500) return;
+    // FILTER 2 - WAKTU - Baru 1.5 detik setelah Gadis selesai, masih gema
+    if(Date.now() - waktuGadisSelesai < 1500) return;
 
     let teks = event.results[event.results.length - 1][0].transcript.trim();
     if(!teks) return;
 
-    // PENAPIS 3 - TEKS SAMA - Kalau sama dengan apa Gadis baru cakap, BUANG!
+    // FILTER 3 - TEKS SAMA - Kalau sama dengan yang baru Gadis omongin, BUANG!
     let bersihDengar = teks.toLowerCase().trim();
     let bersihGadis = teksTerakhirGadis;
 
@@ -150,19 +181,23 @@ function buatTelinga(){
       }
     }
 
-    console.log("Dengar Betul:", teks);
+    console.log("Dengar Beneran:", teks);
 
     let bersih = teks.toLowerCase().replace(/[.,!?;:\s]+$/g, "").trim();
     if(bersih === "terima kasih") return;
 
-    // SIMPAN APA BOSS CAKAP
-    simpanIngatan('Boss', teks);
+    // SIMPAN APA YANG BOS OMONGIN
+    simpanIngatan('Bos', teks);
 
-    // Hantar ke input Boss - Sesuaikan ID Boss kalau lain
+    // ===== CEK KALAU ITU PERINTAH =====
+    // Kalau perintah, dia simpan + jawab "sudah disimpan", lalu BERHENTI, tidak dikirim ke kirim()
+    if(cekPerintah(teks)) return;
+
+    // Kirim ke input Bos - Sesuaikan ID Bos kalau beda
     let input = document.getElementById("cari");
     if(input) input.value = teks;
 
-    // Panggil function kirim Boss yang ada kat file lain
+    // Panggil fungsi kirim Bos yang ada di file lain
     if(typeof kirim === "function") kirim();
     else if(typeof kirimPesan === "function") kirimPesan();
     else if(typeof sendMessage === "function") sendMessage();
@@ -171,27 +206,27 @@ function buatTelinga(){
   return r;
 }
 
-function mulaTelingaHP(){
-  if(telingaJalan || sedangMula) return; // Anti "already started"
+function mulaiTelingaHP(){
+  if(telingaJalan || sedangMulai) return; // Anti "already started"
   if(!recognition) recognition = buatTelinga();
   if(!recognition) return;
-  sedangMula = true;
+  sedangMulai = true;
   try{ recognition.start(); }catch(e){
-    sedangMula = false;
+    sedangMulai = false;
     if(e.name !== "InvalidStateError") console.log(e);
   }
 }
 
 function toggleMic(){
-  if(micMahuJalan){
-    micMahuJalan = false;
+  if(micMauJalan){
+    micMauJalan = false;
     try{ recognition.stop(); }catch(e){}
     let b = document.getElementById("btnMic");
     if(b){ b.textContent = "🎤 AUTO"; b.classList.add("off"); }
     let s = document.getElementById("status");
     if(s){ s.textContent = "Mic mati"; s.className = ""; }
   } else {
-    micMahuJalan = true;
-    mulaTelingaHP();
+    micMauJalan = true;
+    mulaiTelingaHP();
   }
 }
