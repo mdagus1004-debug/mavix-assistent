@@ -51,9 +51,10 @@ let PAKAI_DATABASE = false;
         resolve();
       }
 
-      timeoutKoneksi = setTimeout(()=>{
-        if(!sudahSelesai) tutup(false);
-      }, 12000);
+// MATIIN TIMER, BIAR NGOMONG GAK PAKAI TIME
+// timeoutKoneksi = setTimeout(()=>{
+//   if(!sudahSelesai) tutup(false);
+// }, 12000);
 
       ws.onopen = function(){
         let config = "X-Timestamp:" + new Date().toISOString() +
