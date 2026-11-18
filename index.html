@@ -134,5 +134,65 @@ function mavixNgomong(ya){
   }
 }
 </script> 
+  <style>
+#mavixTengah{ transition: transform 0.5s, filter 0.5s; animation: mavixNafas 3s infinite; }
+@keyframes mavixNafas{ 0%,100%{ transform: translateY(0) scale(1); } 50%{ transform: translateY(-8px) scale(1.02); } }
+@keyframes mavixKedip{ 0%,92%,100%{ transform: scaleY(1); } 95%{ transform: scaleY(0.1); } }
+@keyframes mavixTerbang{ 0%,100%{ transform: translateY(0) rotate(-1deg); } 50%{ transform: translateY(-20px) rotate(1deg); } }
+@keyframes mavixLambai{ 0%{ transform: rotate(0deg) translateY(0); } 25%{ transform: rotate(-5deg) translateY(-15px); } 50%{ transform: rotate(5deg) translateY(0); } 75%{ transform: rotate(-5deg) translateY(-10px); } 100%{ transform: rotate(0deg) translateY(0); } }
+@keyframes mavixDengar{ 0%,100%{ transform: rotate(-4deg) scale(1.05); } 50%{ transform: rotate(4deg) scale(1.05); } }
+@keyframes mavixMikir{ 0%,100%{ transform: translateY(0) rotate(0deg); } 50%{ transform: translateY(-8px) rotate(-2deg); } }
+@keyframes mavixNgomong{ 0%,100%{ transform: scale(1,1); } 50%{ transform: scale(1.04,0.96); } }
+#mavixTengah.dengar{ animation: mavixDengar 0.6s infinite !important; filter: drop-shadow(0 0 30px #00ff88); }
+#mavixTengah.mikir{ animation: mavixMikir 1s infinite !important; filter: drop-shadow(0 0 30px #ffcc00); }
+#mavixTengah.ngomong{ animation: mavixNgomong 0.4s infinite !important; filter: drop-shadow(0 0 30px #00ccff); }
+#mavixTengah.terbang{ animation: mavixTerbang 2s infinite !important; }
+#mavixTengah.lambai{ animation: mavixLambai 0.4s 3 !important; }
+#mavixTengah.tidur{ animation: mavixNafas 4s infinite !important; filter: brightness(0.7) drop-shadow(0 0 10px #555); transform: translateY(10px); }
+</style>
+
+<script>
+let mavixTidurTimer;
+function mavixResetTidur(){
+  let m = document.getElementById("mavixTengah");
+  if(!m) return;
+  m.classList.remove("tidur");
+  clearTimeout(mavixTidurTimer);
+  mavixTidurTimer = setTimeout(()=>{ m.classList.add("tidur"); }, 10000);
+}
+function mavixLambaiTengah(){
+  let m = document.getElementById("mavixTengah");
+  if(!m) return;
+  m.classList.remove("lambai"); void m.offsetWidth; m.classList.add("lambai");
+  m.classList.add("terbang");
+  setTimeout(()=> m.classList.remove("lambai"), 1200);
+  mavixResetTidur();
+}
+function aturMavixDariStatus(){
+  let m = document.getElementById("mavixTengah");
+  let s = document.getElementById("status");
+  if(!m || !s) return;
+  let teks = (s.innerText || "").toLowerCase();
+  m.classList.remove("dengar","mikir","ngomong");
+  if(teks.includes("dengar") || teks.includes("mendengar") || teks.includes("mic") || teks.includes("dengarin")){
+    m.classList.add("dengar");
+  } else if(teks.includes("mikir") || teks.includes("berpikir") || teks.includes("cari") || teks.includes("tunggu") || teks.includes("memuat") || teks.includes("loading")){
+    m.classList.add("mikir");
+  } else if(teks.includes("bicara") || teks.includes("ngomong") || teks.includes("suara") || teks.includes("jawab") || teks.includes("mengucapkan")){
+    m.classList.add("ngomong");
+  }
+  mavixResetTidur();
+}
+let statusEl2 = document.getElementById("status");
+if(statusEl2){
+  let pantau2 = new MutationObserver(aturMavixDariStatus);
+  pantau2.observe(statusEl2, { childList:true, characterData:true, subtree:true });
+  setInterval(aturMavixDariStatus, 500);
+}
+document.addEventListener("click", mavixResetTidur);
+document.addEventListener("keydown", mavixResetTidur);
+mavixResetTidur();
+aturMavixDariStatus();
+</script>
 </body>
 </html>
