@@ -1,3 +1,9 @@
+// ================= SAKLAR =================
+// false = DATABASE MATI, AI jawab sendiri
+// true  = DATABASE NYALA, AI ambil data
+let PAKAI_DATABASE = false;
+// ===========================================
+
 (function() {
   let PROXY_GADIS = "https://mavix-speech.mdagus1004.workers.dev";
   let audioMulut = null;
