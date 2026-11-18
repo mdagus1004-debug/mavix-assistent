@@ -84,6 +84,36 @@ window.kirim = async function(){
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
   if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
+  // === PENJAGA HEMAT TOKEN - JAWAB DARI DATABASE, JANGAN KE GROQ ===
+const kataJadwal = ["jadwal", "besok", "hari ini", "lusa", "siapa", "ada yang", "booking", "janji", "ketemu", "klien", "tampilin", "list", "semua", "tanggal", "senin", "selasa", "rabu", "kamis", "jumat", "sabtu", "minggu"];
+
+let iniPertanyaanJadwal = kataJadwal.some(kataKunci => k.includes(kataKunci));
+
+if(iniPertanyaanJadwal){
+  // Kalau sudah ada tanggalnya, tampilkan yang tanggal itu
+  if(parsed){
+    let hasil = [];
+    if(parsed.tgl) hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(parsed.tgl));
+    else if(parsed.tglDoang) hasil = semuaData.filter(j=> (j.tanggal||"").split("-")[2]===parsed.tglDoang);
+    if(hasil.length>0){ tambahChat(tampilList(hasil, `Nih Bos, buat <b>${parsed.label}</b> ada <b>${hasil.length} jadwal</b>:<br>`), "bot"); return; }
+    else { tambahChat(`Wah, buat <b>${parsed.label}</b> kayaknya kosong Bos. 😅`, "bot"); return; }
+  }
+
+  // Kalau tidak ada tanggal, tapi nanya "besok" atau "hari ini", atau "semua"
+  if(k.includes("besok")){
+    let d = new Date(); d.setDate(d.getDate()+1);
+    let tglBesok = d.toISOString().slice(0,10);
+    let hasil = semuaData.filter(j=> (j.tanggal||"").startsWith(tglBesok));
+    if(hasil.length>0){ tambahChat(tampilList(hasil, `Nih Bos, buat <b>besok</b> ada <b>${hasil.length} jadwal</b>:<br>`), "bot"); return; }
+    else { tambahChat(`Besok kosong Bos, aman, bisa santai. 😎`, "bot"); return; }
+  }
+
+  // Kalau nanya semua / list, tampilkan semua
+  tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot");
+  return;
+}
+// === AKHIR PENJAGA ===
+  
   tambahChat("⏳ Sebentar Bos, aku tanya AI pintar dulu ya...", "bot");
   const jawabanAI = await tanyaGroqAI(kata);
   tambahChat(jawabanAI, "bot");
