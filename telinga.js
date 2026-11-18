@@ -135,8 +135,9 @@ function buatTelinga(){
     
     let input = document.getElementById("cari");
     if(input) input.value = teks;
-    if(window.dapatKonteksGadis) window._konteksHidden = window.dapatKonteksGadis();
     window._konteksHidden = "";
+    if(window.dapatKonteksGadis) window._konteksHidden = window.dapatKonteksGadis();
+    
     if(typeof kirim === "function") kirim();
     else if(typeof kirimPesan === "function") kirimPesan();
     else if(typeof sendMessage === "function") sendMessage();
