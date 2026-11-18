@@ -45,9 +45,7 @@ function buatTelingaHP(){
 
   r.onend = function(){
     // INI KUNCINYA AUTO - Habis dengar, start balik sendiri
-    if(telingaJalan){
-      setTimeout(()=>{ try{ r.start(); }catch(e){} }, 300);
-    }
+   
   };
 
   return r;
