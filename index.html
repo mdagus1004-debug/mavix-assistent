@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mavix">
-<style>apus
+<style>
   
   #chat{ height: calc(100vh - 260px) !important; overflow-y: auto !important; padding-bottom: 100px !important; }
   *{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
@@ -121,7 +121,7 @@ window.tambahChat = function(teks, siapa){
   if(teks.includes('kartu') || teks.includes('btn-wa') || teks.includes('<div')){ div.innerHTML = teks; }
   else { div.innerHTML = formatWA(teks); }
   chat.prepend(div);
-  while(chat.children.length > 12){ chat.removeChild(chat.firstChild); }
+  while(chat.children.length > 12){ chat.removeChild(chat.lastChild); }
   chat.scrollTop = 0;
   if(siapa === "bot"){
     let bersih = teks.replace(/<[^>]*>/g," ").replace(/✅|📋|⚠️|👀|😅|😁|🎉|🙏/g,"");
@@ -174,7 +174,7 @@ function cariNamaPintar(k){
     return {tgl:tgl, label:formatIndo(tgl)};
   }
   if(k.includes("besok")){ let d=new Date(); d.setDate(d.getDate()+1); let tgl=d.toISOString().slice(0,10); return {tgl:tgl, label:"besok, "+formatIndo(tgl)}; }
-  if(k.includes("hari ini")||k.includes("sekarang")){ let tgl=new Date().toISOString().slice(0,10); return {tgl:tgl, label:"hari ini, "+formatIndo(tgl)}; }
+  if(k.includes("hari ini")||k.includes("sekarang")){ let d = new Date(); let tgl = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); return {tgl:tgl, label:"hari ini, "+formatIndo(tgl)}; }
   if(k.includes("senin depan")||k.includes("selasa depan")||k.includes("rabu depan")||k.includes("kamis depan")||k.includes("jumat depan")||k.includes("sabtu depan")||k.includes("minggu depan")){
     const hariMap={senin:1,selasa:2,rabu:3,kamis:4,jumat:5,sabtu:6,minggu:0};
     let target=null; for(let h in hariMap){ if(k.includes(h)) target=hariMap[h]; }
