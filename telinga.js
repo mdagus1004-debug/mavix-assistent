@@ -22,10 +22,17 @@
     };
 
     r.onresult = function(event){
-      let teks = event.results[0][0].transcript.trim();
-      console.log("Dengar:", teks);
-      if(!teks) return;
+      // Jika Gadis sedang bersuara, abaikan suara yang masuk
+      if(window.sedangBicara) {
+        console.log("Diabaikan: Gadis sedang bicara.");
+        return;
+      }
 
+      let teks = event.results[0][0].transcript.trim();
+      
+      if(teks.length < 3) return; 
+
+      console.log("Dengar:", teks);
       let bersih = teks.toLowerCase().replace(/[.,!?;:\s]+$/g, "").trim();
       if(bersih === "terima kasih") return;
 
@@ -45,10 +52,17 @@
 
     r.onend = function(){
       if(telingaJalan){
+        // Jeda 1.2 detik (Napas) sebelum dengar lagi
         setTimeout(()=>{
           if(!telingaJalan) return;
+          
+          if(window.sedangBicara) {
+            r.onend(); 
+            return;
+          }
+          
           try{ r.start(); }catch(e){ }
-        }, 300);
+        }, 1200); 
       } else {
         document.getElementById("btnMic").textContent = "🎤";
         document.getElementById("btnMic").classList.remove("on");
@@ -71,7 +85,6 @@
     }
   }
 
-  // --- TAMBAHKAN BARIS INI AGAR TOMBOL BISA AKSES ---
   window.toggleMic = function(){
     if(telingaJalan){
       telingaJalan = false;
@@ -84,7 +97,4 @@
     }
   };
 
-  window.addEventListener("load", ()=>{
-    document.getElementById("status").innerText = "Tekan 🎤 buat aktifkan auto-dengar Bos.";
-  });
 })();
