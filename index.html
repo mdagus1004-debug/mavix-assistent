@@ -72,6 +72,9 @@
 <script>
 const SUPABASE_URL = "https://wffrfdbchcduufwaafpm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_lqUhFiFqnXZd6rdRFB7r0w_HD6xCJxM";
+const GROQ_API_KEY = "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";
+const GROQ_MODEL = "openai/gpt-oss-120b";
+  
 let semuaData = [];
 let nungguKonfirmasiHapus = false;
 let recognition = null;
@@ -147,6 +150,27 @@ window.tambahChat = function(teks, siapa){
   window.speechSynthesis.speak(u);
 }
   window.tesSuara = function(){ bicara("Halo Bos, ini suara Mavix, udah bisa ya Bos"); }
+  async function tanyaGroqAI(pertanyaan){
+  try{
+    const ringkasan = semuaData.slice(0,20).map(j=> `- ${j.nama} tanggal ${j.tanggal} jam ${j.jam||"-"}`).join("\n");
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + GROQ_API_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: GROQ_MODEL,
+        messages: [
+          { role: "system", content: "Kamu adalah Mavix, asisten Bos yang ramah, pakai Bahasa Indonesia campur Melayu, panggil user 'Bos'. Jadwal sekarang:\n" + ringkasan },
+          { role: "user", content: pertanyaan }
+        ],
+        temperature: 0.7,
+        max_tokens: 800
+      })
+    });
+    const data = await res.json();
+    if(data.error) return "Waduh Bos, AI-nya eror: " + data.error.message;
+    return data.choices[0].message.content;
+  }catch(e){ return "Waduh Bos, nggak bisa nyambung ke AI: " + e.message; }
+}
 function hitungMirip(a,b){
   a=a.toLowerCase(); b=b.toLowerCase();
   if(b.includes(a) || a.includes(b)) return 100;
@@ -230,7 +254,9 @@ window.kirim = async function(){
     tambahChat(`${pesan}<br>${namaKetemu.data.map(j=>kartu(j)).join("")}`, "bot"); return;
   }
   if(k.includes("semua")||k.includes("tampilin")||k.includes("list")||k.includes("jadwal")){ tambahChat(tampilList(semuaData, `Ini semua jadwal Bos, total <b>${semuaData.length}</b>:<br>`), "bot"); return; }
-  tambahChat("mohon maaf bos, yang itu aku belum ada informasi. 🤔", "bot");
+  tambahChat("⏳ Sebentar Bos, aku tanya AI pintar dulu ya...", "bot");
+const jawabanAI = await tanyaGroqAI(kata);
+tambahChat(jawabanAI, "bot");
 }
 function toggleMic(){
   const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
