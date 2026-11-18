@@ -184,9 +184,20 @@
       if(antrianMulut.length === 0) window.sedangBicara = false; 
     }
   }
-
+function cuciTeks(teks){
+    return String(teks || "")
+      .replace(/\*\*/g, "")
+      .replace(/\*/g, "")
+      .replace(/###/g, "")
+      .replace(/##/g, "")
+      .replace(/#/g, "")
+      .replace(/---/g, "")
+      .replace(/___/g, "")
+      .replace(/```/g, "")
+      .replace(/\s+/g, " ").trim();
+  }
   function bicara(teks){
-    teks = String(teks || "")
+    teks = cuciTeks(teks || "")
       .replace(/\bWA Kak[^\n]*/gi, "")
       .replace(/\bWA\b[^\n]*/gi, "")
       .replace(/\bTelpon[^\n]*/gi, "")
