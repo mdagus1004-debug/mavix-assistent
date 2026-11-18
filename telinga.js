@@ -1,5 +1,5 @@
 // ============================================
-// telinga.js - MAVIX - 3 PENAPIS ANTI-GEMA - FIX HP
+// telinga.js - MAVIX - 3 PENAPIS ANTI-GEMA
 // ============================================
 
 let recognition = null;
@@ -8,23 +8,12 @@ let micMahuJalan = false;
 let sedangMula = false;
 
 // 3 PENAPIS
-let lagiNgomong = false;
-let teksTerakhirGadis = "";
-let waktuGadisHabis = 0;
-let timerMulaBalik = null;
-
-// ===== SATU TEMPAT JE UNTUK START BALIK - JANGAN BEREBUT =====
-function cubaMulaBalik(lambat){
-  if(!micMahuJalan) return;
-  if(timerMulaBalik) clearTimeout(timerMulaBalik);
-  timerMulaBalik = setTimeout(()=>{
-    timerMulaBalik = null;
-    if(lagiNgomong) return;
-    mulaTelingaHP();
-  }, lambat || 500);
-}
+let lagiNgomong = false; // PENAPIS 1 - Bendera Oren
+let teksTerakhirGadis = ""; // PENAPIS 3 - Simpan apa Gadis cakap
+let waktuGadisHabis = 0; // PENAPIS 2 - Bila Gadis habis cakap
 
 // ===== KUNCI MATI - TANGKAP SEMUA SUARA GADIS =====
+// Walau Boss panggil speak kat file lain pun, ni akan tangkap.
 (function(){
   if(window._telingaSudahKunci) return;
   window._telingaSudahKunci = true;
@@ -46,40 +35,27 @@ function cubaMulaBalik(lambat){
     let onendAsal = u.onend;
     let onerrorAsal = u.onerror;
 
-    let habisCakap = function(e){
+    u.onend = function(e){
       waktuGadisHabis = Date.now();
       // Tunggu 1200ms bagi gema loudspeaker habis kat HP
       setTimeout(()=>{
         lagiNgomong = false;
         if(bendera) bendera.style.display = "none";
         console.log("🔊 GADIS HABIS, MIC BOLEH DENGAR BALIK");
-        cubaMulaBalik(300);
+        if(micMahuJalan) mulaTelingaHP();
       }, 1200);
-    };
-
-    u.onend = function(e){
-      habisCakap(e);
       if(onendAsal) onendAsal(e);
     };
     u.onerror = function(e){
       lagiNgomong = false;
       if(bendera) bendera.style.display = "none";
-      cubaMulaBalik(300);
       if(onerrorAsal) onerrorAsal(e);
     };
-    // Safety: kalau onend tak pernah jalan kat HP, paksa buka balik lepas 8 saat
-    setTimeout(()=>{
-      if(lagiNgomong && micMahuJalan){
-        console.log("⚠️ Paksa buka mic balik - onend tak jalan");
-        lagiNgomong = false;
-        if(bendera) bendera.style.display = "none";
-        cubaMulaBalik(100);
-      }
-    }, 8000);
     speakAsal(u);
   };
 })();
 
+// Fungsi untuk Gadis cakap - panggil dari file lain pun boleh
 function gadisCakap(teks){
   window.speechSynthesis.cancel();
   let u = new SpeechSynthesisUtterance(teks);
@@ -113,36 +89,33 @@ function buatTelinga(){
   r.onend = function(){
     telingaJalan = false;
     sedangMula = false;
-    // Kalau gadis tengah cakap, jangan start lagi. Tunggu habisCakap yang startkan.
     if(micMahuJalan && !lagiNgomong){
-      cubaMulaBalik(500);
+      setTimeout(()=>{ mulaTelingaHP(); }, 300);
     }
   };
 
   r.onerror = function(e){
     sedangMula = false;
     telingaJalan = false;
-    console.log("Mic error:", e.error);
     if(e.error === "not-allowed"){
       alert("Mic kena block! Pergi Chrome > Settings > Site Settings > Microphone > Allow");
       micMahuJalan = false;
-      return;
-    }
-    // YANG NI PENTING - DULU TAK ADA, TU YANG MIC MATI TERUS
-    // no-speech, audio-capture, network - semua start balik
-    if(micMahuJalan && !lagiNgomong){
-      cubaMulaBalik(800);
     }
   };
 
   r.onresult = function(event){
     // ===== 3 PENAPIS ANTI-GEMA =====
+
+    // PENAPIS 1 - BENDERA
     if(lagiNgomong) return;
+
+    // PENAPIS 2 - MASA - Baru 1.5 saat lepas Gadis habis, masih gema
     if(Date.now() - waktuGadisHabis < 1500) return;
 
     let teks = event.results[event.results.length - 1][0].transcript.trim();
     if(!teks) return;
 
+    // PENAPIS 3 - TEKS SAMA - Kalau sama dengan apa Gadis baru cakap, BUANG!
     let bersihDengar = teks.toLowerCase().trim();
     let bersihGadis = teksTerakhirGadis;
 
@@ -165,9 +138,11 @@ function buatTelinga(){
     let bersih = teks.toLowerCase().replace(/[.,!?;:\s]+$/g, "").trim();
     if(bersih === "terima kasih") return;
 
+    // Hantar ke input Boss - Sesuaikan ID Boss kalau lain
     let input = document.getElementById("cari");
     if(input) input.value = teks;
 
+    // Panggil function kirim Boss yang ada kat file lain
     if(typeof kirim === "function") kirim();
     else if(typeof kirimPesan === "function") kirimPesan();
     else if(typeof sendMessage === "function") sendMessage();
@@ -177,23 +152,20 @@ function buatTelinga(){
 }
 
 function mulaTelingaHP(){
-  if(telingaJalan || sedangMula) return;
+  if(telingaJalan || sedangMula) return; // Anti "already started"
   if(!recognition) recognition = buatTelinga();
   if(!recognition) return;
   sedangMula = true;
   try{ recognition.start(); }catch(e){
     sedangMula = false;
     if(e.name !== "InvalidStateError") console.log(e);
-    // Kalau start gagal, cuba lagi sekali lepas 800ms
-    if(micMahuJalan) cubaMulaBalik(800);
   }
 }
 
 function toggleMic(){
   if(micMahuJalan){
     micMahuJalan = false;
-    if(timerMulaBalik) clearTimeout(timerMulaBalik);
-    try{ if(recognition) recognition.stop(); }catch(e){}
+    try{ recognition.stop(); }catch(e){}
     let b = document.getElementById("btnMic");
     if(b){ b.textContent = "🎤 AUTO"; b.classList.add("off"); }
     let s = document.getElementById("status");
