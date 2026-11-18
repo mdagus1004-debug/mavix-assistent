@@ -232,7 +232,19 @@ function cuciTeks(teks){
       .replace(/\b08\d{8,13}\b/g, "")
       .replace(/\s+/g, " ").trim();
     if(!teks) return;
-
+// GUNTING PINTAR - SESUAI MODE
+  let maxKata = (typeof MODE !== "undefined" && MODE === "NGOBROL") ? 400 : 150;
+  let kataKata = teks.split(" ");
+  if(kataKata.length > maxKata){
+    if(MODE === "NGOBROL"){
+      let potong = kataKata.slice(0, 400).join(" ");
+      let titikTerakhir = potong.lastIndexOf(".");
+      if(titikTerakhir > 100) potong = potong.slice(0, titikTerakhir + 1);
+      teks = potong + " ... Lanjut nggak Bos ceritanya?";
+    } else {
+      teks = kataKata.slice(0, 150).join(" ") + "... Udah, segitu aja dulu Bos, sisanya tanya lagi ya.";
+    }
+  }
     window.sedangBicara = true; 
 
     sesiBicara++;
