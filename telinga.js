@@ -40,7 +40,13 @@ function cekPerintah(teks) {
   let t = teks.toLowerCase();
   if (t.includes("ingat ya") || t.includes("simpan perintah") || t.includes("jangan lupa") || t.includes("mulai sekarang") || t.includes("tolong ingat")) {
     simpanPerintah(teks);
-    setTimeout(() => { gadisNgomong("Oke Bos, sudah disimpan. Gadis ingat kok."); }, 500);
+    setTimeout(() => { 
+  if(typeof window.bicara === "function"){
+    window.bicara("Oke Bos, sudah disimpan. Gadis ingat kok.");
+  } else {
+    gadisNgomong("Oke Bos, sudah disimpan. Gadis ingat kok.");
+  }
+}, 500);
     return true;
   }
   return false;
