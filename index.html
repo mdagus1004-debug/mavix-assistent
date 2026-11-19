@@ -170,16 +170,31 @@ function mavixNgomongAtas(ya){
 
 function aturMavixDariStatus(){
   let m = document.getElementById("mavixTengah");
+  let orb = document.getElementById("orb"); 
   let s = document.getElementById("status");
   if(!m || !s) return;
+  
   let teks = (s.innerText || "").toLowerCase();
+  
+  // Bersihkan class lama
   m.classList.remove("dengar","mikir","ngomong");
+  
+  // Atur Karakter & Orb sekaligus
   if(teks.includes("dengar") || teks.includes("mendengar") || teks.includes("mic") || teks.includes("dengarin")){
     m.classList.add("dengar");
+    if(orb) orb.className = "orb listening"; // Orb Hijau
   } else if(teks.includes("mikir") || teks.includes("berpikir") || teks.includes("cari") || teks.includes("tunggu") || teks.includes("memuat") || teks.includes("loading")){
     m.classList.add("mikir");
+    if(orb) orb.className = "orb thinking"; // Orb Kuning
   } else if(teks.includes("bicara") || teks.includes("ngomong") || teks.includes("suara") || teks.includes("jawab") || teks.includes("mengucapkan")){
     m.classList.add("ngomong");
+    if(orb) orb.className = "orb speaking"; // Orb Pink
+  } else {
+    if(orb) orb.className = "orb idle"; // Orb Biru
+  }
+  
+  mavixResetTidur();
+}
   
 
 /* ===== FUNGSI NGOMONG GLOBAL ===== */
@@ -218,7 +233,7 @@ let statusEl = document.getElementById("status");
 if(statusEl){
   let pantau = new MutationObserver(aturMavixDariStatus);
   pantau.observe(statusEl, { childList:true, characterData:true, subtree:true });
-  setInterval(aturMavixDariStatus, 500);
+  // setInterval(aturMavixDariStatus, 500);
 }
 
 document.addEventListener("click", mavixResetTidur);
