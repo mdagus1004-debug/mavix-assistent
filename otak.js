@@ -15,6 +15,7 @@ function setMavixState(state, teks){
 }
 // otak.js — GANTI fungsi bicara lama dengan ini
 function bicara(jawaban){
+  setMavixstate("speaking", "Mavix lagi ngomong...");
   if(typeof window.bicara === "function" && window.bicara !== bicara){
     window.bicara(jawaban);
   } else {
