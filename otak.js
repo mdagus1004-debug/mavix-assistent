@@ -13,18 +13,19 @@ function setMavixState(state, teks){
   if(orb) orb.className = "orb " + state;
   if(s && teks) s.innerText = teks;
 }
+// otak.js — GANTI fungsi bicara lama dengan ini
 function bicara(jawaban){
-  if(window.speechSynthesis){
-    let u = new SpeechSynthesisUtterance(jawaban);
-    u.lang = "id-ID";
-    u.onend = () => setMavixState("idle", "Siap Bos...");
-    setMavixState("speaking", "Mavix lagi ngomong...");
-    window.speechSynthesis.speak(u);
+  if(typeof window.bicara === "function" && window.bicara !== bicara){
+    window.bicara(jawaban);
   } else {
-    setTimeout(()=> setMavixState("idle", "Siap Bos..."), 2000);
+    // fallback minimal
+    if(window.speechSynthesis){
+      const u = new SpeechSynthesisUtterance(jawaban);
+      u.lang = "id-ID";
+      window.speechSynthesis.speak(u);
+    }
   }
 }
-
 async function ambilData(){
   try{
     const res = await fetch(SUPABASE_URL + "/rest/v1/jadwal?select=*&order=tanggal.asc", { headers:{ "apikey":SUPABASE_KEY, "Authorization":"Bearer "+SUPABASE_KEY } });
