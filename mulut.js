@@ -1,156 +1,276 @@
-// telinga.js - SUDAH BETUL BOS
-let recognition = null;
-let telingaJalan = false;
-let micMauJalan = false;
-let sedangMulai = false;
+// ================= SAKLAR =================
+// false = DATABASE MATI, AI jawab sendiri
+// true  = DATABASE NYALA, AI ambil data
+let PAKAI_DATABASE = false;
+// ===========================================
+// ================= SAKLAR MODE =================
+// "KERJA" = Pendek, max 150 kata, buat jadwal
+// "NGOBROL" = Panjang, max 400 kata, buat curhat / santai
+let MODE = "KERJA";
+// ===============================================
 
-let gadisLagiNgomong = false; // GANTI NAMA BOS, BIAR TAK BENTROK DENGAN mulut.js
-let teksTerakhirGadis = "";
-let waktuGadisSelesai = 0;
-
-let ingatan = JSON.parse(localStorage.getItem('ingatanGadis') || '[]');
-function simpanIngatan(siapa, omongan) {
-  if(!omongan) return;
-  ingatan.push({ siapa: siapa, omongan: omongan, waktu: Date.now() });
-  if (ingatan.length > 200) ingatan.shift();
-  localStorage.setItem('ingatanGadis', JSON.stringify(ingatan));
-}
-
-let perintahBos = JSON.parse(localStorage.getItem('perintahBos') || '[]');
-function simpanPerintah(perintah) {
-  perintahBos.push({ perintah: perintah, waktu: Date.now() });
-  if (perintahBos.length > 50) perintahBos.shift();
-  localStorage.setItem('perintahBos', JSON.stringify(perintahBos));
-}
-
-function buatKonteksPerintah() {
-  if (perintahBos.length === 0) return "";
-  let daftar = perintahBos.map((p, i) => (i + 1) + ". " + p.perintah).join("\n");
-  return "PERINTAH DARI BOS YANG WAJIB KAMU IKUTI:\n" + daftar;
-}
-window.dapatKonteksGadis = buatKonteksPerintah;
-
-// INI YANG BARU BOS - TELINGA DENGAR DARI MULUT
-// mulut.js akan panggil ini bila Gadis mula / habis ngomong
-window.setGadisNgomong = function(ngomong){
-  gadisLagiNgomong = ngomong;
-  let bendera = document.getElementById("bendera");
-  let status = document.getElementById("status");
-  if(ngomong){
-    teksTerakhirGadis = ""; // kosongkan biar tak salah filter
-    if(bendera) bendera.style.display = "block";
-    if(status){ status.textContent = "🔇 Gadis lagi ngomong... Mic diam"; status.className = "mic-mati"; }
-    try{ if(recognition) recognition.stop(); }catch(e){}
-  } else {
-    waktuGadisSelesai = Date.now();
-    if(bendera) bendera.style.display = "none";
-    // Tunggu 1200ms baru buka mic lagi, biar gema habis
-    setTimeout(()=>{
-      if(micMauJalan) mulaiTelingaHP();
-    }, 1200);
-  }
-};
-
-function cekPerintah(teks) {
-  let t = teks.toLowerCase();
-  if (t.includes("ingat ya") || t.includes("simpan perintah") || t.includes("jangan lupa") || t.includes("mulai sekarang") || t.includes("tolong ingat")) {
-    simpanPerintah(teks);
-    // INI DIA BOS - DULU PAKAI GADIS ROBOT, SEKARANG PAKAI GADIS CANTIK
-    setTimeout(() => {
-      if(window.bicara) window.bicara("Oke Bos, sudah disimpan. Gadis ingat kok.");
-      else if(window.gadisNgomong) window.gadisNgomong("Oke Bos, sudah disimpan.");
-    }, 500);
-    return true;
-  }
-  return false;
-}
-
-// HAPUS HACK LAMA BOS - YANG INI SUDAH TAK PERLU
-// Dulu hack speechSynthesis.speak, sekarang mulut.js yang kasih tau
-
-// GADIS NGOMONG - SEKARANG PAKAI BICARA() SAJA BOS, BUKAN ROBOT LAGI
-function gadisNgomong(teks){
-  if(window.bicara) window.bicara(teks);
-  else {
-    // Fallback terakhir kalau mulut.js belum load
-    window.speechSynthesis.cancel();
-    let u = new SpeechSynthesisUtterance(teks);
-    u.lang = "id-ID"; u.rate = 1; u.pitch = 1.1;
-    window.speechSynthesis.speak(u);
-  }
-}
-function gadisCakap(teks){ gadisNgomong(teks); }
-
-function buatTelinga(){
-  let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ alert("Buka pakai Google Chrome Bos"); return null; }
-  let r = new SR();
-  r.lang = "id-ID";
-  r.continuous = true;
-  r.interimResults = false;
-  r.onstart = function(){
-    telingaJalan = true; sedangMulai = false;
-    let s = document.getElementById("status");
-    if(s){ s.textContent = "🟢 Otomatis dengerin... Ngomong aja Bos"; s.className = "mic-hidup"; }
-    let b = document.getElementById("btnMic");
-    if(b){ b.textContent = "🟢 AUTO"; b.classList.remove("off"); }
-  };
-  r.onend = function(){
-    telingaJalan = false; sedangMulai = false;
-    if(micMauJalan && !gadisLagiNgomong){ setTimeout(()=>{ mulaiTelingaHP(); }, 300); }
-  };
-  r.onerror = function(e){
-    sedangMulai = false; telingaJalan = false;
-    if(e.error === "not-allowed"){ alert("Mic kena blok!"); micMauJalan = false; }
-  };
-  r.onresult = function(event){
-    if(gadisLagiNgomong) return;
-    if(Date.now() - waktuGadisSelesai < 1500) return;
-    let teks = event.results[event.results.length - 1][0].transcript.trim();
-    if(!teks) return;
-    let bersihDengar = teks.toLowerCase().trim();
-    let bersihGadis = teksTerakhirGadis;
-    if(bersihGadis && bersihDengar.length > 3){
-      if(bersihGadis.includes(bersihDengar) || bersihDengar.includes(bersihGadis)) return;
-      let kataGadis = bersihGadis.split(" ");
-      let sama = 0;
-      kataGadis.forEach(k => { if(k.length > 3 && bersihDengar.includes(k)) sama++; });
-      if(kataGadis.length > 0 && sama / kataGadis.length > 0.6) return;
+function gantiMode(modeBaru){
+  modeBaru = modeBaru.toUpperCase();
+  if(modeBaru === "KERJA" || modeBaru === "NGOBROL"){
+    MODE = modeBaru;
+    if(MODE === "KERJA"){
+      bicara("Siap Bos, mode kerja aktif. Aku jawab pendek aja ya, langsung ke intinya.");
+    } else {
+      bicara("Asik, mode ngobrol aktif Bos. Sini cerita aja, aku temenin, nggak bakal aku potong-potong.");
     }
-    let bersih = teks.toLowerCase().replace(/[.,!?;:\s]+$/g, "").trim();
-    if(bersih === "terima kasih") return;
-    simpanIngatan('Bos', teks);
-    if(cekPerintah(teks)) return;
-    let input = document.getElementById("cari");
-    if(input) input.value = teks;
-    window._konteksHidden = "";
-    if(window.dapatKonteksGadis) window._konteksHidden = window.dapatKonteksGadis();
-    if(typeof kirim === "function") kirim();
-    else if(typeof kirimPesan === "function") kirimPesan();
-    else if(typeof sendMessage === "function") sendMessage();
-  };
-  return r;
-}
-
-function mulaiTelingaHP(){
-  if(telingaJalan || sedangMulai) return;
-  if(gadisLagiNgomong) return; // JANGAN MULA KALAU GADIS LAGI NGOMONG BOS
-  if(!recognition) recognition = buatTelinga();
-  if(!recognition) return;
-  sedangMulai = true;
-  try{ recognition.start(); }catch(e){ sedangMulai = false; }
-}
-
-function toggleMic(){
-  if(micMauJalan){
-    micMauJalan = false;
-    try{ recognition.stop(); }catch(e){}
-    let b = document.getElementById("btnMic");
-    if(b){ b.textContent = "🎤 AUTO"; b.classList.add("off"); }
-    let s = document.getElementById("status");
-    if(s){ s.textContent = "Mic mati"; s.className = ""; }
-  } else {
-    micMauJalan = true;
-    mulaiTelingaHP();
   }
 }
+window.gantiMode = gantiMode;
+
+(function() {
+  let PROXY_GADIS = "https://mavix-speech.mdagus1004.workers.dev";
+  let audioMulut = null;
+  let antrianMulut = [];
+  let lagiNgomong = false;
+  let sesiBicara = 0;
+  let gagalProxyBeruntun = 0;
+
+  function buatId(){ 
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c){ 
+      var r = Math.random()*16|0, v = c=='x'?r:(r&0x3|0x8); return v.toString(16); 
+    }); 
+  }
+
+  function escapeSSML(s){
+    return String(s)
+      .replace(/&/g,"&amp;")
+      .replace(/</g,"&lt;")
+      .replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;")
+      .replace(/'/g,"&apos;");
+  }
+
+  function bicaraEdgeViaProxy(teks, selesai){
+    if(window.mavixNgomong) mavixNgomong(true);
+    return new Promise((resolve)=>{
+      if(!teks || typeof teks !== "string"){ selesai(false); resolve(); return; }
+
+      let connectionId = buatId();
+      let wsUrl = PROXY_GADIS.replace("https://","wss://") + "?ConnectionId=" + connectionId;
+      let ws;
+      try{ ws = new WebSocket(wsUrl); }catch(e){ selesai(false); resolve(); return; }
+
+      ws.binaryType = "arraybuffer";
+      let audioChunks = [];
+      let sudahSelesai = false;
+      let timeoutKoneksi = null;
+
+      function tutup(ok){
+        if(window.mavixNgomong) mavixNgomong(false);
+        if(sudahSelesai) return;
+        sudahSelesai = true;
+        if(timeoutKoneksi){ clearTimeout(timeoutKoneksi); timeoutKoneksi = null; }
+        try{ ws.close(); }catch(e){}
+        ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+        selesai(ok);
+        resolve();
+      }
+
+// MATIIN TIMER, BIAR NGOMONG GAK PAKAI TIME
+// timeoutKoneksi = setTimeout(()=>{
+//   if(!sudahSelesai) tutup(false);
+// }, 12000);
+
+      ws.onopen = function(){
+        let config = "X-Timestamp:" + new Date().toISOString() +
+          "\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
+          "{\"context\":{\"synthesis\":{\"audio\":{\"metadataOptions\":{\"sentenceBoundaryEnabled\":false,\"wordBoundaryEnabled\":false},\"outputFormat\":\"audio-24khz-48kbitrate-mono-mp3\"}}}}";
+        try{ ws.send(config); }catch(e){ tutup(false); return; }
+
+        let ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='id-ID'>" +
+          "<voice name='id-ID-GadisNeural'><prosody rate='+0%' pitch='+0Hz'>" +
+          escapeSSML(teks) +
+          "</prosody></voice></speak>";
+        let msg = "X-RequestId:" + connectionId +
+          "\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:" + new Date().toISOString() +
+          "\r\nPath:ssml\r\n\r\n" + ssml;
+        try{ ws.send(msg); }catch(e){ tutup(false); }
+      };
+
+      ws.onmessage = function(e){
+        if(typeof e.data === "string"){
+          if(e.data.includes("Path:turn.end")){
+            if(audioChunks.length === 0){ tutup(false); return; }
+            let blob = new Blob(audioChunks, {type:"audio/mpeg"});
+            let url = URL.createObjectURL(blob);
+            if(audioMulut){
+              audioMulut.onended = null;
+              audioMulut.onerror = null;
+              try{ audioMulut.pause(); }catch(_){}
+            }
+            audioMulut = new Audio(url);
+            audioMulut.onended = ()=>{
+              URL.revokeObjectURL(url);
+              tutup(true);
+            };
+            audioMulut.onerror = ()=>{
+              URL.revokeObjectURL(url);
+              tutup(false);
+            };
+            if(timeoutKoneksi){ clearTimeout(timeoutKoneksi); timeoutKoneksi = null; }
+            audioMulut.play().catch(()=> tutup(false));
+          }
+        } else {
+          let bytes = new Uint8Array(e.data);
+          let headerEnd = -1;
+          for(let i=0;i<bytes.length-3;i++){
+            if(bytes[i]===13 && bytes[i+1]===10 && bytes[i+2]===13 && bytes[i+3]===10){
+              headerEnd = i+4; break;
+            }
+          }
+          if(headerEnd !== -1 && bytes.length > headerEnd + 2){
+            let teksHeader = new TextDecoder().decode(bytes.slice(0, headerEnd));
+            if(teksHeader.includes("Path:audio")) audioChunks.push(e.data.slice(headerEnd));
+          }
+        }
+      };
+
+      ws.onerror = ()=> tutup(false);
+      ws.onclose = ()=> tutup(false);
+    });
+  }
+
+  function bicaraHP(teks){
+    return new Promise((resolve)=>{
+      if(!("speechSynthesis" in window) || !teks){ resolve(false); return; }
+      try{
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(teks);
+        const voices = window.speechSynthesis.getVoices();
+        let pilih = voices.find(v => v.lang === "id-ID" && v.name.toLowerCase().includes("google"))
+                 || voices.find(v => v.lang && v.lang.startsWith("id"))
+                 || voices.find(v => v.lang === "id-ID");
+        if(pilih) u.voice = pilih;
+        u.lang = "id-ID";
+        u.rate = 1.0;
+        let selesai = false;
+        const finish = (ok)=>{ if(selesai) return; selesai = true; resolve(ok); };if(window.mavixNgomong) mavixNgomong(false);
+        const t = setTimeout(()=> finish(true), Math.max(8000, teks.length * 120));
+        u.onend = ()=>{ clearTimeout(t); finish(true); };
+        u.onerror = ()=>{ clearTimeout(t); finish(false); };
+        window.speechSynthesis.speak(u);
+      }catch(e){ resolve(false); }
+    });
+  }
+
+  function potongAyat(teks){
+    let hasil = [];
+    let potongan = teks.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [teks];
+    for(let p of potongan){
+      p = p.trim(); if(!p) continue;
+      if(p.length <= 250) hasil.push(p);
+      else {
+        let kata = p.split(" ");
+        let temp = "";
+        for(let k of kata){
+          if((temp + " " + k).length > 240){ hasil.push(temp.trim()); temp = k; }
+          else temp += " " + k;
+        }
+        if(temp.trim()) hasil.push(temp.trim());
+      }
+    }
+    return hasil;
+  }
+
+  async function mainAntrian(){
+    if(lagiNgomong) return;
+    
+    if(antrianMulut.length === 0){ 
+      window.sedangBicara = false; 
+      return; 
+    }
+    
+    lagiNgomong = true;
+    const sesiSaatIni = sesiBicara;
+
+    while(antrianMulut.length > 0 && sesiSaatIni === sesiBicara){
+      let teks = antrianMulut.shift();
+      if(!teks || typeof teks !== "string") continue;
+
+      let ok = false;
+      if(gagalProxyBeruntun < 3){
+        await bicaraEdgeViaProxy(teks, (h)=>{ ok = h; });
+        if(ok) gagalProxyBeruntun = 0;
+        else gagalProxyBeruntun++;
+      }
+
+      if(sesiSaatIni !== sesiBicara) break;
+
+      if(!ok){
+        await bicaraHP(teks);
+      }
+    }
+
+    if(sesiSaatIni === sesiBicara){
+      lagiNgomong = false;
+      if(antrianMulut.length === 0) window.sedangBicara = false; 
+    }
+  }
+function cuciTeks(teks){
+    return String(teks || "")
+      .replace(/\*\*/g, "")
+      .replace(/\*/g, "")
+      .replace(/###/g, "")
+      .replace(/##/g, "")
+      .replace(/#/g, "")
+      .replace(/---/g, "")
+      .replace(/___/g, "")
+      .replace(/```/g, "")
+      .replace(/\s+/g, " ").trim();
+  }
+  function bicara(teks){
+    teks = cuciTeks(teks || "")
+      .replace(/\bWA Kak[^\n]*/gi, "")
+      .replace(/\bWA\b[^\n]*/gi, "")
+      .replace(/\bTelpon[^\n]*/gi, "")
+      .replace(/\bTelepon[^\n]*/gi, "")
+      .replace(/https?:\/\/wa\.me\/\S+/gi, "")
+      .replace(/\+62[\d\s\-()]+/g, "")
+      .replace(/\b08\d{8,13}\b/g, "")
+      .replace(/\s+/g, " ").trim();
+    if(!teks) return;
+// GUNTING PINTAR - SESUAI MODE
+  let maxKata = (typeof MODE !== "undefined" && MODE === "NGOBROL") ? 400 : 150;
+  let kataKata = teks.split(" ");
+  if(kataKata.length > maxKata){
+    if(MODE === "NGOBROL"){
+      let potong = kataKata.slice(0, 400).join(" ");
+      let titikTerakhir = potong.lastIndexOf(".");
+      if(titikTerakhir > 100) potong = potong.slice(0, titikTerakhir + 1);
+      teks = potong + " ... Lanjut nggak Bos ceritanya?";
+    } else {
+      teks = kataKata.slice(0, 150).join(" ") + "... Udah, segitu aja dulu Bos, sisanya tanya lagi ya.";
+    }
+  }
+    window.sedangBicara = true; 
+
+    sesiBicara++;
+
+    if(audioMulut){
+      audioMulut.onended = null;
+      audioMulut.onerror = null;
+      try{ audioMulut.pause(); }catch(_){}
+    }
+    if("speechSynthesis" in window){
+      try{ window.speechSynthesis.cancel(); }catch(_){}
+    }
+
+    antrianMulut = potongAyat(teks);
+    lagiNgomong = false;
+    gagalProxyBeruntun = 0;
+
+    mainAntrian();
+  }
+
+  window.tesSuara = function(){
+    bicara("Halo Bos, kenalin aku Gadis lewat proxy. Sekarang aku udah bisa ngomong di Chrome, gratis pula Bos.");
+  };
+
+  window.bicara = bicara;
+
+})();
