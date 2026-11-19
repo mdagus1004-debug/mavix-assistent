@@ -46,38 +46,38 @@ function cekPerintah(teks) {
   return false;
 }
 
-(function(){
-  if(window._telingaSudahKunci) return;
-  window._telingaSudahKunci = true;
-  let speakAsal = window.speechSynthesis.speak.bind(window.speechSynthesis);
-  window.speechSynthesis.speak = function(u){
-    teksTerakhirGadis = (u.text || "").toLowerCase().trim();
-    lagiNgomong = true;
-    simpanIngatan('Gadis', u.text || "");
-    let bendera = document.getElementById("bendera");
-    if(bendera) bendera.style.display = "block";
-    let status = document.getElementById("status");
-    if(status){ status.textContent = "🔇 Gadis lagi ngomong... Mic diam"; status.className = "mic-mati"; }
-    try{ if(recognition) recognition.stop(); }catch(e){}
-    let onendAsal = u.onend;
-    let onerrorAsal = u.onerror;
-    u.onend = function(e){
-      waktuGadisSelesai = Date.now();
-      setTimeout(()=>{
-        lagiNgomong = false;
-        if(bendera) bendera.style.display = "none";
-        if(micMauJalan) mulaiTelingaHP();
-      }, 1200);
-      if(onendAsal) onendAsal(e);
-    };
-    u.onerror = function(e){
-      lagiNgomong = false;
-      if(bendera) bendera.style.display = "none";
-      if(onerrorAsal) onerrorAsal(e);
-    };
-    speakAsal(u);
-  };
-})();
+// (function(){
+//   if(window._telingaSudahKunci) return;
+//   window._telingaSudahKunci = true;
+//   let speakAsal = window.speechSynthesis.speak.bind(window.speechSynthesis);
+//   window.speechSynthesis.speak = function(u){
+//     teksTerakhirGadis = (u.text || "").toLowerCase().trim();
+//     lagiNgomong = true;
+//     simpanIngatan('Gadis', u.text || "");
+//     let bendera = document.getElementById("bendera");
+//     if(bendera) bendera.style.display = "block";
+//     let status = document.getElementById("status");
+//     if(status){ status.textContent = "🔇 Gadis lagi ngomong... Mic diam"; status.className = "mic-mati"; }
+//     try{ if(recognition) recognition.stop(); }catch(e){}
+//     let onendAsal = u.onend;
+//     let onerrorAsal = u.onerror;
+//     u.onend = function(e){
+//       waktuGadisSelesai = Date.now();
+//       setTimeout(()=>{
+//         lagiNgomong = false;
+//         if(bendera) bendera.style.display = "none";
+//         if(micMauJalan) mulaiTelingaHP();
+//       }, 1200);
+//       if(onendAsal) onendAsal(e);
+//     };
+//     u.onerror = function(e){
+//       lagiNgomong = false;
+//       if(bendera) bendera.style.display = "none";
+//       if(onerrorAsal) onerrorAsal(e);
+//     };
+//     speakAsal(u);
+//   };
+// })();
 
 function gadisNgomong(teks){
   window.speechSynthesis.cancel();
@@ -107,7 +107,7 @@ function buatTelinga(){
   r.onend = function(){
     telingaJalan = false;
     sedangMulai = false;
-    if(micMauJalan && !lagiNgomong){ setTimeout(()=>{ mulaiTelingaHP(); }, 300); }
+    if(micMauJalan && !window._mavixngomong){ setTimeout(()=>{ mulaiTelingaHP(); }, 300); }
   };
   r.onerror = function(e){
     sedangMulai = false;
@@ -115,7 +115,7 @@ function buatTelinga(){
     if(e.error === "not-allowed"){ alert("Mic kena blok!"); micMauJalan = false; }
   };
   r.onresult = function(event){
-    if(lagiNgomong) return;
+    if(window._mavixNgomong) return;
     if(Date.now() - waktuGadisSelesai < 1500) return;
     let teks = event.results[event.results.length - 1][0].transcript.trim();
     if(!teks) return;
