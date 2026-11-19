@@ -175,7 +175,8 @@ function aturMavixDariStatus(){
   if(!m || !s) return;
   
   let teks = (s.innerText || "").toLowerCase();
-  
+ // Pelindung agar animasi lambai/terbang tidak terhapus
+if(m.classList.contains("lambai") || m.classList.contains("terbang")) return; 
   // Bersihkan class lama
   m.classList.remove("dengar","mikir","ngomong");
   
