@@ -46,9 +46,10 @@ window.gantiMode = gantiMode;
   }
 
   function bicaraEdgeViaProxy(teks, selesai){
+    window._mavixNgomong = true;
     if(window.mavixNgomong) mavixNgomong(true);
     return new Promise((resolve)=>{
-      if(!teks || typeof teks !== "string"){ selesai(false); resolve(); return; }
+        if(!teks || typeof teks !== "string"){ selesai(false); resolve(); return; }
 
       let connectionId = buatId();
       let wsUrl = PROXY_GADIS.replace("https://","wss://") + "?ConnectionId=" + connectionId;
@@ -61,6 +62,7 @@ window.gantiMode = gantiMode;
       let timeoutKoneksi = null;
 
       function tutup(ok){
+        window._mavixNgomong = false;
         if(window.mavixNgomong) mavixNgomong(false);
         if(sudahSelesai) return;
         sudahSelesai = true;
