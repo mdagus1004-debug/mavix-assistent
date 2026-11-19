@@ -202,7 +202,7 @@ window.gantiMode = gantiMode;
       if(sesiSaatIni !== sesiBicara) break;
 
       if(!ok){
-        // await bicaraHP(teks);
+         await bicaraHP(teks);
       }
     }
 
