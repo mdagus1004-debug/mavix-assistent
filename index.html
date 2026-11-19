@@ -180,9 +180,39 @@ function aturMavixDariStatus(){
     m.classList.add("mikir");
   } else if(teks.includes("bicara") || teks.includes("ngomong") || teks.includes("suara") || teks.includes("jawab") || teks.includes("mengucapkan")){
     m.classList.add("ngomong");
+  
+
+/* ===== FUNGSI NGOMONG GLOBAL ===== */
+window.mavixNgomong = function(ya){
+  const besar = document.getElementById("mavixTengah");
+  const kecil = document.getElementById("mavix");
+  const orb   = document.getElementById("orb");
+
+  if(besar){
+    if(ya) besar.classList.add("ngomong");
+    else   besar.classList.remove("ngomong");
   }
+  if(kecil){
+    if(ya) kecil.classList.add("ngomong");
+    else   kecil.classList.remove("ngomong");
+  }
+  if(orb){
+    if(ya){
+      orb.className = "orb speaking";
+    } else {
+      const status = document.getElementById("status");
+      const teks = (status?.innerText || "").toLowerCase();
+      if(teks.includes("dengar") || teks.includes("mic")){
+        orb.className = "orb listening";
+      } else {
+        orb.className = "orb idle";
+      }
+    }
+  };
+
+
   mavixResetTidur();
-}
+
 
 let statusEl = document.getElementById("status");
 if(statusEl){
