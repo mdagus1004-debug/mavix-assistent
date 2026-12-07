@@ -1,7 +1,7 @@
-// mulut.js - V11 - BICARA + PAUSE / LANJUT
+// mulut.js - V12 - BICARA 3 LAPIS + PAUSE / LANJUT + GANTIAN
+// Lapis 1: APIPedia via server /suara -> Lapis 2: Edge langsung -> Lapis 3: HP speechSynthesis
 // Sambung dengan telinga.js V20
 // ATURAN: bicara() saja yang bicara. pauseBicara() untuk pause, lanjutBicara() untuk lanjut.
-// UPDATE: + Kunci suara Verra / Mavix. Ganti + kekunci cuma kalau dipanggil dari telinga.js via setSuara()
 if (window.__MULUT_UDAH_LOAD) {
   console.log("mulut.js udah ke-load, skip yang kedua");
 } else {
@@ -12,8 +12,14 @@ window.MAVIX.teksTerakhirDiomongin = window.MAVIX.teksTerakhirDiomongin || "";
 window.MAVIX.idBicara = window.MAVIX.idBicara || 0;
 window.MAVIX.sedangJeda = false;
 window.MAVIX.sedangPause = window.MAVIX.sedangPause || false;
-// TAMBAH 1: Kunci suara. 'verra' = cewe, 'mavix' = cowok. Default awal verra. Kekunci sampai dipanggil lagi.
+// Kunci suara. 'verra' = cewe, 'mavix' = cowok. Default awal verra.
 window.MAVIX.suaraAktif = window.MAVIX.suaraAktif || 'verra';
+// Mode suara: 'kunci' = kekunci sampe dipanggil, 'gantian' = tiap habis ngomong 1x ganti
+window.MAVIX.modeSuara = window.MAVIX.modeSuara || 'kunci';
+
+const URL_ROBOT_MULUT = "https://robot-py.onrender.com";
+let audioLapis = null;
+let audioLagiMain = false;
 
 function tidur(ms){ return new Promise(r => setTimeout(r, ms)); }
 
@@ -62,10 +68,8 @@ function panggilGantiMuka(nama){
   } catch(e) {}
 }
 
-// TAMBAH 2: Pilih suara bawaan sesuai kunci
 function pilihSuara(){
   const list = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-  // Verra = cewe, suara bawaan Gadis. Mavix = cowok, suara bawaan Ardi
   const cari = window.MAVIX.suaraAktif === 'mavix' ? ['Ardi', 'id-ID-Ardi'] : ['Gadis', 'id-ID-Gadis'];
   for (let k of cari){
     const ketemu = list.find(v => v.name.includes(k));
@@ -74,21 +78,121 @@ function pilihSuara(){
   return list.find(v => v.lang === 'id-ID') || null;
 }
 
-// TAMBAH 3: Kunci suara. Dipanggil dari telinga.js kalau denger "Panggil Verra / Mavix"
+// Kunci suara. Dipanggil dari telinga.js kalau denger "Panggil Verra / Mavix"
 function setSuara(nama){
   if (nama === 'verra' || nama === 'mavix'){
     window.MAVIX.suaraAktif = nama;
+    window.MAVIX.modeSuara = 'kunci';
     console.log("MULUT KUNCI SUARA:", nama);
   }
 }
+// Mode gantian. Dipanggil dari telinga.js kalau denger "Gantian aja"
+function setGantian(){
+  window.MAVIX.modeSuara = 'gantian';
+  console.log("MULUT MODE GANTIAN, mulai dari:", window.MAVIX.suaraAktif);
+}
+// Habis 1x ngomong, kalau mode gantian langsung balik
+function gantiSetelahBicara(){
+  if (window.MAVIX.modeSuara !== 'gantian') return;
+  window.MAVIX.suaraAktif = (window.MAVIX.suaraAktif === 'verra') ? 'mavix' : 'verra';
+  console.log("MULUT GANTIAN -> sekarang:", window.MAVIX.suaraAktif);
+}
 
+function stopAudioLapis(){
+  try {
+    if (audioLapis){
+      audioLapis.pause();
+      audioLapis.src = "";
+      audioLapis = null;
+    }
+    audioLagiMain = false;
+  } catch(e) {}
+}
+
+function mainkanBlobAudio(blob){
+  return new Promise((resolve) => {
+    try {
+      stopAudioLapis();
+      const url = URL.createObjectURL(blob);
+      const a = new Audio(url);
+      audioLapis = a;
+      audioLagiMain = true;
+      let udah = false;
+      const selesai = (ok) => {
+        if (udah) return;
+        udah = true;
+        audioLagiMain = false;
+        try { URL.revokeObjectURL(url); } catch(e) {}
+        if (audioLapis === a) audioLapis = null;
+        resolve(!!ok);
+      };
+      a.onplay = () => { if (!window.MAVIX.sedangPause) panggilGantiMuka('ngomong'); };
+      a.onended = () => selesai(true);
+      a.onerror = () => selesai(false);
+      a.play().catch(()=> selesai(false));
+      // Pengaman: kalau audio macet > 20 detik, anggap selesai, biar jatuh ke lapis berikutnya
+      setTimeout(()=>{ if (!udah) selesai(false); }, 20000);
+    } catch(e) { resolve(false); }
+  });
+}
+
+// LAPIS 1: APIPedia lewat server /suara
+async function bicaraAPIPedia(teks){
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=> ctrl.abort(), 8000);
+    const res = await fetch(URL_ROBOT_MULUT + "/suara", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teks: teks, suara: window.MAVIX.suaraAktif }),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const blob = await res.blob();
+    if (!blob || blob.size < 500) return false;
+    return await mainkanBlobAudio(blob);
+  } catch(e) {
+    console.log("LAPIS 1 APIPedia gagal, jatuh ke Edge:", e.message || e);
+    return false;
+  }
+}
+
+// LAPIS 2: Edge TTS langsung dari HP
+async function bicaraEdge(teks){
+  try {
+    const voice = window.MAVIX.suaraAktif === 'mavix' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+    const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='id-ID'><voice name='" + voice + "'><prosody rate='0%' pitch='0%'>" + teks.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</prosody></voice></speak>";
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=> ctrl.abort(), 8000);
+    const res = await fetch("https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/ssml+xml",
+        "User-Agent": "Mozilla/5.0",
+        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3"
+      },
+      body: ssml,
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const blob = await res.blob();
+    if (!blob || blob.size < 500) return false;
+    return await mainkanBlobAudio(blob);
+  } catch(e) {
+    console.log("LAPIS 2 Edge gagal, jatuh ke HP:", e.message || e);
+    return false;
+  }
+}
+
+// LAPIS 3: HP, kayak V11
 function bicaraHP(teks, isTerakhir) {
   return new Promise((resolve) => {
     try {
       if (!('speechSynthesis' in window)) return resolve(true);
       const u = new SpeechSynthesisUtterance(teks);
       u.lang = 'id-ID';
-      // TAMBAH 4: Pakai suara sesuai kunci
       const v = pilihSuara();
       if (v) u.voice = v;
       if (teks.includes("?")) { u.pitch = 1.3; u.rate = 1.05; }
@@ -102,9 +206,8 @@ function bicaraHP(teks, isTerakhir) {
           resolve(true);
         }
       };
-      u.onstart = () => { 
-        // V11: Kalau lagi pause, jangan ganti muka ke ngomong
-        if (!window.MAVIX.sedangPause) panggilGantiMuka('ngomong'); 
+      u.onstart = () => {
+        if (!window.MAVIX.sedangPause) panggilGantiMuka('ngomong');
       };
       u.onend = selesai;
       u.onerror = selesai;
@@ -112,6 +215,22 @@ function bicaraHP(teks, isTerakhir) {
       setTimeout(selesai, 20000);
     } catch(e) { resolve(true); }
   });
+}
+
+// Satu kalimat, coba 3 lapis berurutan, diem-diem jatuh
+async function bicaraSatuKalimat(teks, isTerakhir){
+  // Coba APIPedia dulu
+  let ok = await bicaraAPIPedia(teks);
+  if (ok) return true;
+  // Kalau lagi pause / dipotong, jangan lanjut ke lapis berikutnya
+  if (window.MAVIX.sedangPause) return true;
+  // Coba Edge
+  ok = await bicaraEdge(teks);
+  if (ok) return true;
+  if (window.MAVIX.sedangPause) return true;
+  // Terakhir HP
+  await bicaraHP(teks, isTerakhir);
+  return true;
 }
 
 function potongPerKalimat(teks){
@@ -133,7 +252,6 @@ function potongPerKalimat(teks){
   return final;
 }
 
-// V11: Fungsi tunggu kalau lagi pause - biar bicara berhenti di kalimat itu
 async function tungguKalauPause(idSaya) {
   while (window.MAVIX.sedangPause) {
     if (idSaya !== window.MAVIX.idBicara) return false;
@@ -142,7 +260,6 @@ async function tungguKalauPause(idSaya) {
   return true;
 }
 
-// V11: Hanya bicara(). Tidak ada pengunci MAVIX.diam lagi.
 async function bicara(teksAsli) {
   if (!teksAsli) return;
   const teks = bersihTeks(teksAsli);
@@ -155,6 +272,10 @@ async function bicara(teksAsli) {
   window.MAVIX.idBicara++;
   const idSaya = window.MAVIX.idBicara;
 
+  // Kalau mode gantian, suaraAktif yang sekarang dipakai buat ngomong ini,
+  // habis selesai baru dibalik. Jadi muka ikut suara yang lagi ngomong.
+  const suaraBuatKaliIni = window.MAVIX.suaraAktif;
+
   const potongan = potongPerKalimat(teks);
 
   for (let i = 0; i < potongan.length; i++) {
@@ -162,7 +283,9 @@ async function bicara(teksAsli) {
     let bolehLanjut = await tungguKalauPause(idSaya);
     if (!bolehLanjut) return;
     const isTerakhir = (i === potongan.length - 1);
-    await bicaraHP(potongan[i], isTerakhir);
+    // Jaga suara tetap sama selama 1x bicara, biar gak ke-balik di tengah kalimat
+    window.MAVIX.suaraAktif = suaraBuatKaliIni;
+    await bicaraSatuKalimat(potongan[i], isTerakhir);
     bolehLanjut = await tungguKalauPause(idSaya);
     if (!bolehLanjut) return;
     if (!isTerakhir){
@@ -185,18 +308,19 @@ async function bicara(teksAsli) {
   window.MAVIX.sedangJeda = false;
   window.MAVIX.sedangPause = false;
   window.MAVIX.terakhirBicara = Date.now();
+  // Baru di sini dibalik, buat ngomong berikutnya
+  gantiSetelahBicara();
 }
 
-// V11: PAUSE - dipanggil dari telinga.js saat MAVIX lagi bicara disentuh
 function pauseBicara() {
   if (!window.MAVIX.sedangNgomong) return;
   window.MAVIX.sedangPause = true;
+  stopAudioLapis();
   try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e) {}
   panggilGantiMuka('diam');
   console.log("MULUT PAUSE - gambar diam, tunggu sentuh lagi untuk lanjut");
 }
 
-// V11: LANJUT - dipanggil dari telinga.js saat sentuh sekali cepat <150ms
 function lanjutBicara() {
   if (!window.MAVIX.sedangPause) return;
   window.MAVIX.sedangPause = false;
@@ -207,6 +331,7 @@ function lanjutBicara() {
 function stopBicara() {
   window.MAVIX.idBicara++;
   window.MAVIX.sedangPause = false;
+  stopAudioLapis();
   try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e) {}
   window.MAVIX.sedangNgomong = false;
   window.MAVIX.sedangJeda = false;
@@ -248,8 +373,9 @@ window.pauseBicara = pauseBicara;
 window.lanjutBicara = lanjutBicara;
 window.MAVIX.pauseBicara = pauseBicara;
 window.MAVIX.lanjutBicara = lanjutBicara;
-// TAMBAH 5: Expose kunci suara biar telinga.js bisa panggil
 window.setSuara = setSuara;
 window.MAVIX.setSuara = setSuara;
 window.MAVIX.pilihSuara = pilihSuara;
+window.setGantian = setGantian;
+window.MAVIX.setGantian = setGantian;
 }
