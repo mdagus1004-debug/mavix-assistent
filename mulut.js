@@ -17,7 +17,8 @@ window.MAVIX.suaraAktif = window.MAVIX.suaraAktif || 'verra';
 // Mode suara: 'kunci' = kekunci sampe dipanggil, 'gantian' = tiap habis ngomong 1x ganti
 window.MAVIX.modeSuara = window.MAVIX.modeSuara || 'kunci';
 
-const URL_ROBOT_MULUT = "https://robot-py.onrender.com";
+// PERBAIKAN: URL server baru, bukan robot-py lagi
+const URL_ROBOT_MULUT = "https://mavix-assistant.onrender.com";
 let audioLapis = null;
 let audioLagiMain = false;
 
@@ -78,7 +79,6 @@ function pilihSuara(){
   return list.find(v => v.lang === 'id-ID') || null;
 }
 
-// Kunci suara. Dipanggil dari telinga.js kalau denger "Panggil Verra / Mavix"
 function setSuara(nama){
   if (nama === 'verra' || nama === 'mavix'){
     window.MAVIX.suaraAktif = nama;
@@ -86,12 +86,10 @@ function setSuara(nama){
     console.log("MULUT KUNCI SUARA:", nama);
   }
 }
-// Mode gantian. Dipanggil dari telinga.js kalau denger "Gantian aja"
 function setGantian(){
   window.MAVIX.modeSuara = 'gantian';
   console.log("MULUT MODE GANTIAN, mulai dari:", window.MAVIX.suaraAktif);
 }
-// Habis 1x ngomong, kalau mode gantian langsung balik
 function gantiSetelahBicara(){
   if (window.MAVIX.modeSuara !== 'gantian') return;
   window.MAVIX.suaraAktif = (window.MAVIX.suaraAktif === 'verra') ? 'mavix' : 'verra';
@@ -130,13 +128,11 @@ function mainkanBlobAudio(blob){
       a.onended = () => selesai(true);
       a.onerror = () => selesai(false);
       a.play().catch(()=> selesai(false));
-      // Pengaman: kalau audio macet > 20 detik, anggap selesai, biar jatuh ke lapis berikutnya
       setTimeout(()=>{ if (!udah) selesai(false); }, 20000);
     } catch(e) { resolve(false); }
   });
 }
 
-// LAPIS 1: APIPedia lewat server /suara
 async function bicaraAPIPedia(teks){
   try {
     const ctrl = new AbortController();
@@ -158,7 +154,6 @@ async function bicaraAPIPedia(teks){
   }
 }
 
-// LAPIS 2: Edge TTS langsung dari HP
 async function bicaraEdge(teks){
   try {
     const voice = window.MAVIX.suaraAktif === 'mavix' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
@@ -186,7 +181,6 @@ async function bicaraEdge(teks){
   }
 }
 
-// LAPIS 3: HP, kayak V11
 function bicaraHP(teks, isTerakhir) {
   return new Promise((resolve) => {
     try {
@@ -217,18 +211,13 @@ function bicaraHP(teks, isTerakhir) {
   });
 }
 
-// Satu kalimat, coba 3 lapis berurutan, diem-diem jatuh
 async function bicaraSatuKalimat(teks, isTerakhir){
-  // Coba APIPedia dulu
   let ok = await bicaraAPIPedia(teks);
   if (ok) return true;
-  // Kalau lagi pause / dipotong, jangan lanjut ke lapis berikutnya
   if (window.MAVIX.sedangPause) return true;
-  // Coba Edge
   ok = await bicaraEdge(teks);
   if (ok) return true;
   if (window.MAVIX.sedangPause) return true;
-  // Terakhir HP
   await bicaraHP(teks, isTerakhir);
   return true;
 }
@@ -271,19 +260,13 @@ async function bicara(teksAsli) {
   window.MAVIX.sedangJeda = false;
   window.MAVIX.idBicara++;
   const idSaya = window.MAVIX.idBicara;
-
-  // Kalau mode gantian, suaraAktif yang sekarang dipakai buat ngomong ini,
-  // habis selesai baru dibalik. Jadi muka ikut suara yang lagi ngomong.
   const suaraBuatKaliIni = window.MAVIX.suaraAktif;
-
   const potongan = potongPerKalimat(teks);
-
   for (let i = 0; i < potongan.length; i++) {
     if (idSaya !== window.MAVIX.idBicara) return;
     let bolehLanjut = await tungguKalauPause(idSaya);
     if (!bolehLanjut) return;
     const isTerakhir = (i === potongan.length - 1);
-    // Jaga suara tetap sama selama 1x bicara, biar gak ke-balik di tengah kalimat
     window.MAVIX.suaraAktif = suaraBuatKaliIni;
     await bicaraSatuKalimat(potongan[i], isTerakhir);
     bolehLanjut = await tungguKalauPause(idSaya);
@@ -308,7 +291,6 @@ async function bicara(teksAsli) {
   window.MAVIX.sedangJeda = false;
   window.MAVIX.sedangPause = false;
   window.MAVIX.terakhirBicara = Date.now();
-  // Baru di sini dibalik, buat ngomong berikutnya
   gantiSetelahBicara();
 }
 
