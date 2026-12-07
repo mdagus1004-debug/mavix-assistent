@@ -16,16 +16,12 @@ body { height:100vh; overflow:hidden; background:#000; }
 #muka-robot.on, #muka-robot-2.on, #video-diam.on, #video-ngomong.on{ opacity:1; }
 #layar-suara.nahan{ filter:brightness(1.2); }
 #petunjuk{ position:absolute; bottom:20px; left:0; width:100%; text-align:center; color:#fff; font-size:14px; text-shadow:0 0 10px #000; opacity:0.8; pointer-events:none; z-index:10; }
-
-/* JADWAL - DOMINAN PUTIH PORSELEN KAYAK MUKA MAVIX */
 #layarJadwal{
   position:absolute; top:0; left:0; width:100%; height:100%; z-index:20;
   background:#E8ECEF; color:#0A1220;
   padding:24px 16px; display:none; overflow:auto;
 }
 #layarJadwal.muncul{ display:block; }
-
-/* TAMBAHAN BUAT TAHAN JADWAL - BIAR DI HP GAK MUNCUL MENU COPY */
 #layarJadwal button{
   -webkit-touch-callout:none;
   -webkit-user-select:none;
@@ -36,7 +32,6 @@ body { height:100vh; overflow:hidden; background:#000; }
   display:none; text-align:center; padding:12px; border-radius:12px;
   margin-bottom:12px; font-weight:bold; color:#0A1220;
 }
-
 @media (min-width:768px) and (orientation:landscape){
   #muka-robot, #muka-robot-2, #video-diam, #video-ngomong{
     width:auto;
@@ -56,9 +51,7 @@ body { height:100vh; overflow:hidden; background:#000; }
   <img id="muka-robot" src="mavix-diam.jpg">
   <img id="muka-robot-2" src="mavix-diam.jpg">
   <img id="gambar-satelit" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain; z-index:5; background:#000;">
-
   <div id="layarJadwal" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" onpointerup="event.stopPropagation()" onpointercancel="event.stopPropagation()"></div>
-
   <div id="petunjuk">Tahan untuk bicara | Sentuh cepat untuk lanjut</div>
 </div>
 <script>
@@ -68,7 +61,11 @@ window.MAVIX.sedangJeda = false;
 window.MAVIX.mode = localStorage.getItem('modeMavix') || "NGOBROL";
 window.MAVIX.ekspresi = "diam";
 window.MAVIX.sedangKedip = false;
-['senang','sedih','kaget','marah','takut','mikir','diam','ngantuk','tidur'].forEach(n=>{ const i=new Image(); i.src='mavix-'+n+'.jpg'; });
+// PERBAIKAN: preload dua karakter, Mavix + Verra
+['senang','sedih','kaget','marah','takut','mikir','diam','ngantuk','tidur'].forEach(n=>{
+  const a = new Image(); a.src = 'mavix-' + n + '.jpg';
+  const b = new Image(); b.src = 'verra-' + n + '.jpg';
+});
 </script>
 <script src="otak-ingatan.js"></script>
 <script src="sapaan.js"></script>
@@ -86,8 +83,34 @@ const videoDiam = document.getElementById('video-diam');
 const videoBicara = document.getElementById('video-ngomong');
 let mukaAktif = mukaEl;
 let timerBersih = null;
-videoDiam.addEventListener('error', ()=>{ tampilGambar('mavix-diam.jpg'); });
-videoBicara.addEventListener('error', ()=>{ tampilGambar('mavix-diam.jpg'); });
+
+// PERBAIKAN: prefix karakter ikut suaraAktif dari mulut.js
+// suaraAktif = 'verra' -> prefix 'verra-', suaraAktif = 'mavix' -> prefix 'mavix-'
+// Ubah suara = ubah karakter, otomatis, 1 perintah aja.
+function prefixKarakter(){
+  const s = (window.MAVIX && window.MAVIX.suaraAktif) || 'mavix';
+  if (String(s).toLowerCase().includes('verra') || String(s).toLowerCase().includes('gadis')) return 'verra';
+  return 'mavix';
+}
+function fileKarakter(nama){
+  return prefixKarakter() + '-' + nama + '.jpg';
+}
+function videoKarakter(nama){
+  return prefixKarakter() + '-' + nama + '.mp4';
+}
+// Ganti src video kalau karakternya beda, biar video diam/ngomong ikut ganti
+function setVideoKarakter(videoEl, nama){
+  const srcBaru = videoKarakter(nama);
+  const srcLama = videoEl.getAttribute('src') || '';
+  if (!srcLama.endsWith(srcBaru)){
+    videoEl.pause();
+    videoEl.setAttribute('src', srcBaru);
+    videoEl.setAttribute('poster', prefixKarakter() + '-diam.jpg');
+    try { videoEl.load(); } catch(e) {}
+  }
+}
+videoDiam.addEventListener('error', ()=>{ tampilGambar(fileKarakter('diam')); });
+videoBicara.addEventListener('error', ()=>{ tampilGambar(fileKarakter('diam')); });
 function bersihinYangLama(kecuali){
   clearTimeout(timerBersih);
   timerBersih = setTimeout(()=>{
@@ -108,23 +131,24 @@ function tampilGambar(src){
     bersihinYangLama(baru);
   };
   imgCek.onerror = ()=>{
-    if (src !== 'mavix-diam.jpg') tampilGambar('mavix-diam.jpg');
+    if (src !== 'mavix-diam.jpg' && src !== 'verra-diam.jpg') tampilGambar(fileKarakter('diam'));
   };
   imgCek.src = src;
   if (imgCek.complete && imgCek.naturalWidth > 0) imgCek.onload();
 }
 function tampilVideo(video){
-  video.play().catch(()=>{ tampilGambar('mavix-diam.jpg'); });
+  video.play().catch(()=>{ tampilGambar(fileKarakter('diam')); });
   video.classList.add('on');
   bersihinYangLama(video);
 }
 function gantiMuka(nama){
   window.MAVIX.ekspresi = nama;
   mulaiHitungTidur();
-  if (nama === 'diam'){ tampilVideo(videoDiam); return; }
-  if (nama === 'ngomong'){ tampilVideo(videoBicara); return; }
-  if (nama === 'diam-gambar'){ tampilGambar('mavix-diam.jpg'); return; }
-  tampilGambar('mavix-' + nama + '.jpg');
+  // PERBAIKAN: diam / ngomong ganti video sesuai karakter aktif
+  if (nama === 'diam'){ setVideoKarakter(videoDiam, 'diam'); tampilVideo(videoDiam); return; }
+  if (nama === 'ngomong'){ setVideoKarakter(videoBicara, 'ngomong'); tampilVideo(videoBicara); return; }
+  if (nama === 'diam-gambar'){ tampilGambar(fileKarakter('diam')); return; }
+  tampilGambar(fileKarakter(nama));
 }
 const gambarSatelitEl = document.getElementById('gambar-satelit');
 let timerGambarSatelit = null;
@@ -186,12 +210,12 @@ function jadiNgantuk(){
   if (window.MAVIX.sedangNgomong || lagiNahanLayar()) { mulaiHitungTidur(); return; }
   if (window.MAVIX.ekspresi === 'tidur') return;
   window.MAVIX.ekspresi = 'ngantuk';
-  tampilGambar('mavix-ngantuk.jpg');
+  tampilGambar(fileKarakter('ngantuk'));
 }
 function jadiTidur(){
   if (window.MAVIX.sedangNgomong || lagiNahanLayar()) { mulaiHitungTidur(); return; }
   window.MAVIX.ekspresi = 'tidur';
-  tampilGambar('mavix-tidur.jpg');
+  tampilGambar(fileKarakter('tidur'));
 }
 function resetTidur(){
   if (window.MAVIX.ekspresi === 'tidur' || window.MAVIX.ekspresi === 'ngantuk'){ gantiMuka('diam'); return true; }
@@ -268,8 +292,6 @@ function bangunTidurDanSapa(){
   if (lagiTidur) setTimeout(()=>{ sapaBicara("Maaf, tadi ketiduran"); }, 350);
   return true;
 }
-// ===== LAYAR FULL JADI TOMBOL - CUMA TERUSIN KE TELINGA =====
-// HTML gak ngatur 150ms, PAUSE, LANJUT, POTONG lagi. Itu tugas telinga V20.
 layar.addEventListener('pointerdown', (e) => {
   if (window.MAVIX.ekspresi === 'tidur' || window.MAVIX.ekspresi === 'ngantuk'){
     bangunTidurDanSapa();
