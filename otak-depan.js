@@ -3,6 +3,7 @@
 // - Bug V4.5: "catat nama saya hafiz" dikira jadwal, soalnya kalender ngecek kata "catat" doang
 // - Fix: bedahPerintah naik ke atas, kalau ketemu pola nama/suka/hobi, STOP, jangan ke kalender
 // - Kalender cuma jalan kalau ada tanggal + jam beneran, atau kata jadwal yang jelas
+// UPDATE: Kirim suaraAktif ke server, biar server tau lagi Verra / Mavix yang jawab
 
 window.MAVIX = window.MAVIX || {};
 window.MAVIX.sedangProses = false;
@@ -275,7 +276,8 @@ async function tanyaKeMAVIX(teksBos) {
       const res = await fetch(URL_SERVER + "/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala }),
+        // UBAH: tambah suara, biar server tau lagi Verra / Mavix
+        body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, suara: window.MAVIX.suaraAktif || "verra" }),
         signal: controllerSaya.signal
       });
       if (!masihTerbaru()) return "";
