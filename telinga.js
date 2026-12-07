@@ -1,10 +1,11 @@
-// telinga.js - V20.3 - SEMUA KAYAK PAS DIAM
+// telinga.js - V20.4 - SEMUA KAYAK PAS DIAM
 // Cara pakai:
 // - MAVIX DIAM: TEKAN DAN TAHAN -> BICARA -> LEPAS -> KIRIM (denger dari 0ms)
 // - MAVIX BICARA: SENTUH -> PAUSE + DENGAR dari 0ms. Lepas <150ms = TETEP PAUSE. Lepas >150ms = POTONG + KIRIM
 // - MAVIX PAUSE: SENTUH -> DENGAR dari 0ms. Lepas <150ms = LANJUT. Lepas >150ms = POTONG + KIRIM
 // UPDATE: + Deteksi "Panggil Verra / Mavix" -> kunci suara via setSuara() di mulut.js
 // UPDATE 2: Kalau cuma "Panggil Verra" doang, jawab "Iya Bos, Verra di sini" pakai suara baru
+// UPDATE 3 V20.4: + Deteksi "Gantian aja" -> mode gantian via setGantian() di mulut.js
 
 if (window.__TELINGA_UDAH_LOAD) {
   console.log("telinga.js sudah dimuat, lewati yang kedua");
@@ -109,11 +110,21 @@ function filterTelinga(teks){
   return teks;
 }
 
-// TAMBAH 1: Cek panggilan Verra / Mavix -> kunci suara di mulut.js
+// TAMBAH 1: Cek panggilan Verra / Mavix / Gantian -> kunci suara di mulut.js
 function cekPanggilan(teks){
   if(!teks) return "";
   var t = " " + filterTelinga(teks) + " ";
   window.MAVIX.panggilanTerakhir = null;
+
+  // V20.4: Gantian dulu, biar "gantian aja panggil verra" gak kelewat
+  if(t.includes(" gantian aja ") || t.includes(" gantian ") || t.includes(" ganti gantian ") || t.includes(" ganti ganti ") || t.includes(" gantian ya ") || t.includes(" ganti gantian ya ")){
+    try { if (typeof setGantian === 'function') setGantian();
+    else if (window.MAVIX && typeof window.MAVIX.setGantian === 'function') window.MAVIX.setGantian(); } catch(e) {}
+    window.MAVIX.panggilanTerakhir = 'gantian';
+    console.log("TELINGA: Gantian aja -> mode gantian");
+    t = t.replace(/ ganti gantian ya /g, " ").replace(/ ganti gantian /g, " ").replace(/ gantian aja /g, " ").replace(/ gantian ya /g, " ").replace(/ gantian /g, " ").replace(/ ganti ganti /g, " ");
+  }
+
   // Cek Mavix dulu, biar "panggil mavix" gak ketelen verra kalau keucap bareng
   if(t.includes(" panggil mavix ") || t.includes(" panggil mavis ") || t.includes(" panggil mavik ") || t.includes(" panggil mavi ")){
     try { if (typeof setSuara === 'function') setSuara('mavix');
@@ -150,9 +161,10 @@ function kirimHasilKeOtak(teksMasuk){
 
   if (!teks) return;
 
-  // TAMBAH 2: Cek panggilan dulu, baru kirim sisa teks ke otak
+  // Cek panggilan dulu, baru kirim sisa teks ke otak
   // "panggil verra ceritain..." -> kunci verra, otak terima "ceritain..."
   // "panggil verra" doang -> kunci verra, sisa kosong, jawab langsung pakai suara baru
+  // "gantian aja" doang -> mode gantian, jawab langsung
   teks = cekPanggilan(teks);
   if (!teks) {
     var siapa = window.MAVIX.panggilanTerakhir;
@@ -162,7 +174,8 @@ function kirimHasilKeOtak(teksMasuk){
     teksInterim = "";
     if (siapa && typeof bicara === 'function') {
       console.log("TELINGA: Cuma panggilan, jawab langsung pakai suara baru:", siapa);
-      bicara(siapa === 'verra' ? "Iya Bos, Verra di sini" : "Iya Bos, Mavix di sini");
+      if (siapa === 'gantian') bicara("Oke Bos, sekarang gantian ya");
+      else bicara(siapa === 'verra' ? "Iya Bos, Verra di sini" : "Iya Bos, Mavix di sini");
     } else {
       console.log("TELINGA: Cuma panggilan, suara udah kekunci, gak kirim ke otak");
     }
