@@ -1,8 +1,8 @@
 // =================================================
-// MAVIX FINAL - OTAK BARU + MULUT HP AJA
+// MAVIX FINAL - OTAK + SUARA APIPedia Edge
 // - Model GPT-OSS-120B via Groq
-// - SUARA PAKE HP AJA, EDGE TTS UDAH DIHAPUS
-// - UPDATE: Server tau lagi Verra / Mavix yang jawab
+// - SUARA: APIPedia Edge gratis (Gadis / Ardi)
+// - Server tau lagi Verra / Mavix yang jawab
 // =================================================
 const express = require('express');
 const cors = require('cors');
@@ -13,21 +13,26 @@ app.use(cors());
 app.use(express.json());
 
 const GROQ_KEY = process.env.GROQ_API_KEY || "";
+const APIPEDIA_KEY = process.env.APIPEDIA_API_KEY || "";
 const PORT = process.env.PORT || 3000;
 
+// PERBAIKAN 1: kirim index.html, bukan suara.html yang gak ada
+// Ini yang bikin Render kemarin gak bisa dibuka
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'suara.html'));
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 app.use(express.static(__dirname));
 
+// =================================================
+// /chat - OTAK, Groq
+// =================================================
 app.post('/chat', async (req, res) => {
   try {
     if (!GROQ_KEY) {
       return res.json({ jawaban: "Maaf Bos, GROQ_API_KEY belum dipasang di Render." });
     }
 
-    // UBAH 1: tambah ringkasan + suara
     const { pesan, message, namaBos, kesukaan, perasaan, mode, riwayat, ringkasan, suara } = req.body || {};
     const pesanTeks = (pesan || message || "").toString().trim();
     if (!pesanTeks) return res.json({ jawaban: "Bos belum ngomong apa-apa." });
@@ -37,8 +42,6 @@ app.post('/chat', async (req, res) => {
     const rasa = (perasaan || "").toString();
     const ringkasanTeks = (ringkasan || "").toString().trim();
 
-    // UBAH 2: persona dari suara yang kekunci di HP
-    // 'verra' = Gadis, 'mavix' = Ardi. Kalau gak dikirim, default verra biar aman
     const persona = String(suara || "verra").toLowerCase().includes("mavix") ? "mavix" : "verra";
     const namaPersona = persona === "mavix" ? "MAVIX" : "VERRA";
     const gayaPersona = persona === "mavix"
@@ -107,6 +110,45 @@ Aturan:
   }
 });
 
-// EDGE TTS UDAH DIHAPUS BOS, GAK ADA /suara LAGI
+// =================================================
+// /suara - APIPedia Edge gratis
+// PERBAIKAN 2: /suara dibalikin lagi, yang tadi dihapus
+// HP (mulut.js) manggil ke sini, server manggil APIPedia
+// Verra = GadisNeural, Mavix = ArdiNeural, persis Edge
+// =================================================
+app.post('/suara', async (req, res) => {
+  try {
+    const teks = (req.body?.teks || "").toString().slice(0, 5000);
+    const suara = req.body?.suara || "verra";
+    if (!teks) return res.status(400).json({ error: "teks kosong" });
+    if (!APIPEDIA_KEY) return res.status(500).json({ error: "APIPEDIA_API_KEY belum dipasang di Render." });
+
+    const voice = String(suara).toLowerCase().includes("mavix") ? "id-ID-ArdiNeural" : "id-ID-GadisNeural";
+
+    const r = await fetch("https://api.apipedia.id/v1/tts", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + APIPEDIA_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ text: teks, voice: voice })
+    });
+
+    if (!r.ok) {
+      const t = await r.text().catch(() => "");
+      console.log("APIPedia TTS gagal:", r.status, t.slice(0, 200));
+      return res.status(502).json({ error: "APIPedia gagal" });
+    }
+
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!buf || buf.length < 500) return res.status(502).json({ error: "audio kosong" });
+
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.send(buf);
+  } catch (e) {
+    console.log("Error /suara:", e.message);
+    res.status(500).json({ error: "suara error" });
+  }
+});
 
 app.listen(PORT, () => console.log("MAVIX jalan di " + PORT));
