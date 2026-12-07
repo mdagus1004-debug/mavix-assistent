@@ -9,7 +9,8 @@ window.MAVIX = window.MAVIX || {};
 window.MAVIX.sedangProses = false;
 window.MAVIX.bicaraOlehDepan = false;
 
-const URL_SERVER = "https://robot-py.onrender.com";
+// PERBAIKAN: URL server baru, bukan robot-py lagi
+const URL_SERVER = "https://mavix-assistant.onrender.com";
 let idTanyaTerbaru = 0;
 let controllerAktif = null;
 let ringkasanKepala = "";
@@ -37,30 +38,23 @@ async function ambilRiwayatUntukServer() {
   return [];
 }
 
-// === V4.6: PENJAGA - APAKAH INI OMONGAN LEMARI, BUKAN JADWAL? ===
 function apakahOmonganLemari(t) {
   let s = t.toLowerCase();
-  // Kalau ada pola ini, ini PASTI lemari, bukan jadwal. Jangan lempar ke kalender.
   if (s.includes("nama saya") || s.includes("namaku") || s.includes("nama aku") || s.includes("panggil aku") || s.includes("panggil saya")) return true;
   if (s.includes("saya suka") || s.includes("aku suka") || s.includes("gue suka") || s.includes("gue demen") || s.includes("aku demen") || s.includes("gue doyan") || s.includes("aku doyan")) return true;
   if (s.includes("hobi saya") || s.includes("hobiku") || s.includes("hobi aku")) return true;
   if (s.includes("tinggal di")) return true;
   if (s.includes("kerja saya") || s.includes("pekerjaan saya") || s.includes("saya kerja di") || s.includes("aku kerja di") || s.includes("gue kerja") || s.includes("kerjaan gue") || s.includes("kerjaan aku")) return true;
   if (s.includes("saya sedang") || s.includes("saya merasa") || s.includes("saya lagi") || s.includes("aku lagi") || s.includes("aku sedang") || s.includes("aku merasa") || s.includes("gue lagi")) return true;
-  // "catat nama saya..." itu lemari, bukan jadwal. "catat" doang yang jadwal.
   if (s.includes("catat nama") || s.includes("catat") && (s.includes("nama") || s.includes("suka") || s.includes("hobi"))) return true;
   return false;
 }
 
-// === V4.6: PENJAGA - APAKAH INI JADWAL BENERAN? ===
 function apakahMungkinJadwal(t) {
   let s = t.toLowerCase();
-  // Kalau gak ada kata jadwal sama sekali, bukan jadwal
   let adaKataJadwal = s.includes("catat") || s.includes("jadwal") || s.includes("ingatkan") || s.includes("ingetin") || s.includes("ingetkan") || s.includes("jadwalkan") || s.includes("buatkan jadwal") || s.includes("tambah jadwal");
   if (!adaKataJadwal) return false;
-  // Kalau ini omongan lemari, bukan jadwal (penjaga ganda)
   if (apakahOmonganLemari(s)) return false;
-  // Kalau ada kata jadwal tapi gak ada tanggal + jam, biarin kalender yang nanya, tapi jangan kalau cuma "catat nama"
   return true;
 }
 
@@ -192,7 +186,6 @@ async function tanyaKeMAVIX(teksBos) {
     if (typeof simpanChat === 'function') await simpanChat(teks, "user");
     if (!masihTerbaru()) return "";
 
-    // ===== V4.6 FIX: 1. LEMARI EDIT DULU (ubah/hapus/lupakan/tambah) =====
     if (typeof perintahLemariViaChat === 'function') {
       try {
         const jawabLemari = await perintahLemariViaChat(teks);
@@ -206,8 +199,6 @@ async function tanyaKeMAVIX(teksBos) {
       } catch(e) { console.log("lemari error:", e); }
     }
 
-    // ===== V4.6 FIX: 2. BEDAH LEMARI DULU - INI YANG DULU DI BAWAH, SEKARANG NAIK =====
-    // Kalau ini omongan lemari (nama/suka/hobi/dll), simpen, terus STOP. Jangan ke kalender.
     const tKecil = teks.toLowerCase();
     let iniLemari = apakahOmonganLemari(tKecil);
     if (typeof bedahPerintah === 'function' && !tKecil.includes("tadi saya bilang") && !tKecil.includes("tadi aku bilang") && !tKecil.includes("tadi gue bilang")) {
@@ -216,9 +207,7 @@ async function tanyaKeMAVIX(teksBos) {
     }
     if (!masihTerbaru()) return "";
     if (iniLemari) {
-      // Udah kesimpen di bedahPerintah di atas. Kasih jawaban konfirmasi, jangan lanjut ke kalender.
       let konfirmasi = "Siap Bos, sudah saya ingat.";
-      // Bikin jawaban yang enak sesuai isinya
       if (tKecil.includes("nama saya") || tKecil.includes("namaku") || tKecil.includes("nama aku") || tKecil.includes("panggil")) {
         let namaBaru = teks.replace(/.*nama saya (adalah )?/i, "").replace(/.*namaku /i, "").replace(/.*nama aku /i, "").replace(/.*panggil (aku|saya|gue) /i, "").trim();
         if (namaBaru) konfirmasi = "Siap Bos " + namaBaru + ", sudah saya ingat namanya.";
@@ -238,7 +227,6 @@ async function tanyaKeMAVIX(teksBos) {
       return konfirmasi;
     }
 
-    // ===== V4.6 FIX: 3. BARU KALENDER - TAPI CUMA KALAU MUNGKIN JADWAL =====
     if (typeof perintahKalenderViaChat === 'function' && apakahMungkinJadwal(tKecil)) {
       try {
         console.log("CEK KALENDER:", teks);
@@ -255,7 +243,6 @@ async function tanyaKeMAVIX(teksBos) {
       console.log("V4.6: Skip kalender, bukan jadwal. Teks:", teks);
     }
 
-    // ===== 4. NGOBROL BIASA =====
     if (!masihTerbaru()) return "";
     if (typeof fikirKecil === 'function') {
       window.MAVIX.bicaraOlehDepan = true;
@@ -276,7 +263,6 @@ async function tanyaKeMAVIX(teksBos) {
       const res = await fetch(URL_SERVER + "/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // UBAH: tambah suara, biar server tau lagi Verra / Mavix
         body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, suara: window.MAVIX.suaraAktif || "verra" }),
         signal: controllerSaya.signal
       });
