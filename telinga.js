@@ -1,144 +1,459 @@
-// telinga.js - BARU BOS
+// telinga.js - V20.3 - SEMUA KAYAK PAS DIAM
+// Cara pakai:
+// - MAVIX DIAM: TEKAN DAN TAHAN -> BICARA -> LEPAS -> KIRIM (denger dari 0ms)
+// - MAVIX BICARA: SENTUH -> PAUSE + DENGAR dari 0ms. Lepas <150ms = TETEP PAUSE. Lepas >150ms = POTONG + KIRIM
+// - MAVIX PAUSE: SENTUH -> DENGAR dari 0ms. Lepas <150ms = LANJUT. Lepas >150ms = POTONG + KIRIM
+// UPDATE: + Deteksi "Panggil Verra / Mavix" -> kunci suara via setSuara() di mulut.js
+
+if (window.__TELINGA_UDAH_LOAD) {
+  console.log("telinga.js sudah dimuat, lewati yang kedua");
+} else {
+window.__TELINGA_UDAH_LOAD = true;
+
+var sedangMendengar = false;
 var recognition = null;
-var telingaJalan = false;
-var micMauJalan = false;
-var sedangMulai = false;
-var gadisLagiNgomong = false;
-var teksTerakhirGadis = "";
-var waktuGadisSelesai = 0;
+var sedangPotong = false;
+var sedangLepas = false;
+var sedangDitahan = false;
+var teksFinal = "";
+var teksInterim = "";
 
-var ingatan = [];
-try { ingatan = JSON.parse(localStorage.getItem('ingatanGadis') || '[]'); } catch(e) { ingatan = []; }
+var emberFinal = "";
+var timerJedaDiam = null;
 
-function simpanIngatan(siapa, omongan){
-  if(!omongan) return;
-  var terakhir = ingatan[ingatan.length - 1];
-  if(terakhir && terakhir.omongan === omongan && terakhir.siapa === siapa) return;
-  ingatan.push({ siapa: siapa, omongan: omongan, waktu: Date.now() });
-  if(ingatan.length > 200) ingatan.shift();
-  try { localStorage.setItem('ingatanGadis', JSON.stringify(ingatan)); } catch(e) {}
-}
-window.simpanIngatan = simpanIngatan;
+// V20.3: Baru
+var waktuTekan = 0;
+var timerNahan = null;
+var sedangPause = false;
+var baruSajaPause = false; // V20.3: baru aja di-pause di mulaiDengar
+var sedangPauseAwal = false; // V20.3: inget posisi awal pas sentuh 0ms
 
-var perintahBos = [];
-try { perintahBos = JSON.parse(localStorage.getItem('perintahBos') || '[]'); } catch(e) { perintahBos = []; }
+// Kunci anti-double kirim
+var terakhirDikirimTeks = "";
+var terakhirDikirimWaktu = 0;
 
-function simpanPerintah(perintah){
-  perintahBos.push({ perintah: perintah, waktu: Date.now() });
-  if(perintahBos.length > 50) perintahBos.shift();
-  try { localStorage.setItem('perintahBos', JSON.stringify(perintahBos)); } catch(e) {}
-}
-window.simpanPerintah = simpanPerintah;
+window.MAVIX = window.MAVIX || {};
+window.MAVIX.terakhirBicara = window.MAVIX.terakhirBicara || 0;
+window.MAVIX.teksTerakhirDidengar = window.MAVIX.teksTerakhirDidengar || "";
+window.MAVIX.emosiSuaraTerakhir = window.MAVIX.emosiSuaraTerakhir || null;
+window.MAVIX.volumeTerakhir = 0;
+window.MAVIX.sedangPause = false;
 
-function buatKonteksPerintah(){
-  if(perintahBos.length === 0) return "";
-  var daftar = perintahBos.map(function(p,i){ return (i+1) + ". " + p.perintah; }).join("\n");
-  return "PERINTAH DARI BOS YANG WAJIB KAMU IKUTI:\n" + daftar;
-}
-window.dapatKonteksGadis = buatKonteksPerintah;
+var audioContextB = null;
+var analyserB = null;
+var timerCekVolumeB = null;
+var streamVolumeB = null;
+var hitungPelanB = 0;
+var hitungSemangatB = 0;
 
-window.setGadisNgomong = function(ngomong, teksGadis){
-  gadisLagiNgomong = ngomong;
-  if(teksGadis) teksTerakhirGadis = String(teksGadis).toLowerCase().trim();
-  var bendera = document.getElementById("bendera");
-  var status = document.getElementById("status");
-  if(ngomong){
-    if(bendera) bendera.style.display = "block";
-    if(status){ status.textContent = "Gadis lagi ngomong... Mic diam"; status.className = "mic-mati"; }
-    try { if(recognition) recognition.stop(); } catch(e) {}
-  } else {
-    waktuGadisSelesai = Date.now();
-    if(bendera) bendera.style.display = "none";
-    setTimeout(function(){ if(micMauJalan) mulaiTelingaHP(); }, 1200);
+// ===== UKUR VOLUME UNTUK DETEKSI EMOSI =====
+function mulaiUkurVolume(stream){
+  try{
+    if(audioContextB) return;
+    streamVolumeB = stream;
+    audioContextB = new (window.AudioContext || window.webkitAudioContext)();
+    var source = audioContextB.createMediaStreamSource(stream);
+    analyserB = audioContextB.createAnalyser();
+    analyserB.fftSize = 256;
+    source.connect(analyserB);
+    timerCekVolumeB = setInterval(function(){
+      if(!analyserB) return;
+      var data = new Uint8Array(analyserB.frequencyBinCount);
+      analyserB.getByteFrequencyData(data);
+      var total = 0;
+      for(var v of data) total += v;
+      var rata = total / data.length;
+      window.MAVIX.volumeTerakhir = rata;
+      if(rata > 0 && rata < 15){
+        hitungPelanB++;
+        hitungSemangatB = 0;
+        if(hitungPelanB >= 5) window.MAVIX.emosiSuaraTerakhir = 'sedih';
+      } else if(rata > 35){
+        hitungSemangatB++;
+        hitungPelanB = 0;
+        if(hitungSemangatB >= 5) window.MAVIX.emosiSuaraTerakhir = 'senang';
+      } else {
+        hitungPelanB = 0;
+        hitungSemangatB = 0;
+      }
+    }, 200);
+  }catch(e){
+    window.MAVIX.emosiSuaraTerakhir = null;
   }
-};
-
-function cekPerintah(teks){
-  var t = teks.toLowerCase();
-  if(t.indexOf("ingat ya") !== -1 || t.indexOf("simpan perintah") !== -1 || t.indexOf("jangan lupa") !== -1 || t.indexOf("mulai sekarang") !== -1 || t.indexOf("tolong ingat") !== -1){
-    simpanPerintah(teks);
-    setTimeout(function(){
-      if(window.bicara) window.bicara("Oke Bos, sudah disimpan. Gadis ingat kok.");
-    }, 500);
-    return true;
-  }
-  return false;
 }
 
-function gadisNgomong(teks){ if(window.bicara) window.bicara(teks); }
-function gadisCakap(teks){ gadisNgomong(teks); }
+function matiinUkurVolume(){
+  try{ if(timerCekVolumeB) clearTimeout(timerCekVolumeB); }catch(e){}
+  timerCekVolumeB = null;
+  try{ if(audioContextB) audioContextB.close(); }catch(e){}
+  audioContextB = null;
+  analyserB = null;
+  try{ if(streamVolumeB) streamVolumeB.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+  streamVolumeB = null;
+  hitungPelanB = 0;
+  hitungSemangatB = 0;
+}
 
-function buatTelinga(){
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!SR){ alert("Buka pakai Google Chrome Bos"); return null; }
-  var r = new SR();
-  r.lang = "id-ID";
-  r.continuous = true;
-  r.interimResults = false;
-  r.onstart = function(){
-    telingaJalan = true; sedangMulai = false;
-    var s = document.getElementById("status");
-    if(s){ s.textContent = "Otomatis dengerin... Ngomong aja Bos"; s.className = "mic-hidup"; }
-    var b = document.getElementById("btnMic");
-    if(b){ b.textContent = "AUTO"; b.classList.remove("off"); }
-  };
-  r.onend = function(){
-    telingaJalan = false; sedangMulai = false;
-    if(micMauJalan && !gadisLagiNgomong){ setTimeout(function(){ mulaiTelingaHP(); }, 300); }
-  };
-  r.onerror = function(e){
-    sedangMulai = false; telingaJalan = false;
-    if(e.error === "not-allowed"){ alert("Mic kena blok!"); micMauJalan = false; }
-  };
-  r.onresult = function(event){
-    if(gadisLagiNgomong) return;
-    if(Date.now() - waktuGadisSelesai < 1500) return;
-    var teks = event.results[event.results.length - 1][0].transcript.trim();
-    if(!teks) return;
-    var bersihDengar = teks.toLowerCase().trim();
-    var bersihGadis = teksTerakhirGadis;
-    if(bersihGadis && bersihDengar.length > 3){
-      if(bersihGadis.indexOf(bersihDengar) !== -1 || bersihDengar.indexOf(bersihGadis) !== -1) return;
-      var kataGadis = bersihGadis.split(" ");
-      var sama = 0;
-      for(var i=0;i<kataGadis.length;i++){ var k = kataGadis[i]; if(k.length > 3 && bersihDengar.indexOf(k) !== -1) sama++; }
-      if(kataGadis.length > 0 && sama / kataGadis.length > 0.6) return;
+function panggilGantiMukaTelinga(nama){
+  try { if (typeof gantiMuka === 'function') gantiMuka(nama); } catch(e) {}
+}
+
+// ===== BERSIHKAN TEKS =====
+function filterTelinga(teks){
+  if(!teks) return "";
+  teks = teks.toLowerCase();
+  teks = teks.replace(/[,.\?!]+/g, ' ');
+  teks = teks.replace(/\s+/g, ' ').trim();
+  return teks;
+}
+
+// TAMBAH 1: Cek panggilan Verra / Mavix -> kunci suara di mulut.js
+function cekPanggilan(teks){
+  if(!teks) return "";
+  var t = " " + filterTelinga(teks) + " ";
+  // Cek Mavix dulu, biar "panggil mavix" gak ketelen verra kalau keucap bareng
+  if(t.includes(" panggil mavix ") || t.includes(" panggil mavis ") || t.includes(" panggil mavik ") || t.includes(" panggil mavi ")){
+    try { if (typeof setSuara === 'function') setSuara('mavix');
+    else if (window.MAVIX && typeof window.MAVIX.setSuara === 'function') window.MAVIX.setSuara('mavix'); } catch(e) {}
+    console.log("TELINGA: Panggil Mavix -> kunci suara mavix");
+    t = t.replace(/ panggil mavi[xks]? /g, " ").replace(/ panggil mavis /g, " ");
+  }
+  if(t.includes(" panggil verra ") || t.includes(" panggil vera ") || t.includes(" panggil ferra ")){
+    try { if (typeof setSuara === 'function') setSuara('verra');
+    else if (window.MAVIX && typeof window.MAVIX.setSuara === 'function') window.MAVIX.setSuara('verra'); } catch(e) {}
+    console.log("TELINGA: Panggil Verra -> kunci suara verra");
+    t = t.replace(/ panggil (verra|vera|ferra) /g, " ");
+  }
+  return filterTelinga(t);
+}
+
+// ===== KIRIM HASIL KE OTAK MAVIX =====
+function kirimHasilKeOtak(teksMasuk){
+  var teksFinalBersih = filterTelinga(emberFinal);
+  var teksInterimBersih = filterTelinga(teksInterim);
+  var teks = "";
+
+  if (teksFinalBersih) {
+    if (teksInterimBersih && !teksFinalBersih.includes(teksInterimBersih)) {
+      teks = filterTelinga(teksFinalBersih + " " + teksInterimBersih);
+    } else {
+      teks = teksFinalBersih;
     }
-    var bersih = teks.toLowerCase().replace(/[.,!?;:\s]+$/g, "").trim();
-    if(bersih === "terima kasih") return;
-    simpanIngatan('Bos', teks);
-    if(cekPerintah(teks)) return;
-    var input = document.getElementById("cari");
-    if(input) input.value = teks;
-    window._konteksHidden = "";
-    if(window.dapatKonteksGadis) window._konteksHidden = window.dapatKonteksGadis();
-    window._dariTelinga = true;
-    if(typeof kirim === "function") kirim();
-    else if(typeof kirimPesan === "function") kirimPesan();
-    else if(typeof sendMessage === "function") sendMessage();
-  };
-  return r;
-}
-
-function mulaiTelingaHP(){
-  if(telingaJalan || sedangMulai) return;
-  if(gadisLagiNgomong) return;
-  if(!recognition) recognition = buatTelinga();
-  if(!recognition) return;
-  sedangMulai = true;
-  try { recognition.start(); } catch(e) { sedangMulai = false; }
-}
-
-function toggleMic(){
-  if(micMauJalan){
-    micMauJalan = false;
-    try { if(recognition) recognition.stop(); } catch(e) {}
-    var b = document.getElementById("btnMic");
-    if(b){ b.textContent = "AUTO"; b.classList.add("off"); }
-    var s = document.getElementById("status");
-    if(s){ s.textContent = "Mic mati"; s.className = ""; }
   } else {
-    micMauJalan = true;
-    mulaiTelingaHP();
+    teks = filterTelinga(teksMasuk || teksInterimBersih);
   }
+
+  if (!teks) return;
+
+  // TAMBAH 2: Cek panggilan dulu, baru kirim sisa teks ke otak
+  // "panggil verra ceritain..." -> kunci verra, otak terima "ceritain..."
+  // "panggil verra" doang -> kunci verra, sisa kosong, gak usah kirim ke otak
+  teks = cekPanggilan(teks);
+  if (!teks) {
+    console.log("TELINGA: Cuma panggilan, suara udah kekunci, gak kirim ke otak");
+    emberFinal = "";
+    teksFinal = "";
+    teksInterim = "";
+    return;
+  }
+
+  var sekarang = Date.now();
+  if (teks === terakhirDikirimTeks && (sekarang - terakhirDikirimWaktu) < 2000) {
+    console.log("MAVIX tolak double:", teks);
+    return;
+  }
+
+  terakhirDikirimTeks = teks;
+  terakhirDikirimWaktu = sekarang;
+  window.MAVIX.teksTerakhirDidengar = teks;
+  console.log("MAVIX dengar PENUH:", teks, "emosi:", window.MAVIX.emosiSuaraTerakhir);
+
+  emberFinal = "";
+  teksFinal = "";
+  teksInterim = "";
+
+  if (typeof window.kirimKeOtak === 'function') {
+    window.kirimKeOtak(teks);
+  } else if (typeof tanyaKeMAVIX === 'function') {
+    tanyaKeMAVIX(teks).catch(function(e){ console.log("telinga -> otak error:", e); });
+  }
+}
+
+// ===== V20: PAUSE & LANJUT =====
+function pauseBicara() {
+  sedangPause = true;
+  window.MAVIX.sedangPause = true;
+  window.MAVIX.sedangJeda = true;
+  try { if (window.MAVIX.audioServer) window.MAVIX.audioServer.pause(); } catch(e) {}
+  try { if ('speechSynthesis' in window) window.speechSynthesis.pause(); } catch(e) {}
+  panggilGantiMukaTelinga('diam');
+  console.log("MAVIX PAUSE - gambar diam, sentuh sekali lagi untuk lanjut");
+}
+
+function lanjutBicara() {
+  sedangPause = false;
+  baruSajaPause = false;
+  window.MAVIX.sedangPause = false;
+  window.MAVIX.sedangJeda = false;
+  try { if (window.MAVIX.audioServer) window.MAVIX.audioServer.play(); } catch(e) {}
+  try { if ('speechSynthesis' in window) window.speechSynthesis.resume(); } catch(e) {}
+  panggilGantiMukaTelinga('bicara');
+  console.log("MAVIX LANJUT cerita dari yang ke-pause");
+}
+
+// ===== V20.3: JALUR DENGAR SAMA BUAT SEMUA - DARI 0ms =====
+function mulaiDengarBaru(){
+  if (sedangMendengar) return;
+  if (sedangPotong) return;
+  if (sedangLepas) return;
+  try {
+    sedangMendengar = true;
+    sedangDitahan = true;
+    emberFinal = "";
+    teksFinal = "";
+    teksInterim = "";
+    panggilGantiMukaTelinga('mikir');
+    recognition.start();
+    try{
+      if(!audioContextB){
+        navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream){
+          mulaiUkurVolume(stream);
+        }).catch(function(){});
+      }
+    }catch(e){}
+  } catch(e) { sedangMendengar = false; sedangDitahan = false; console.log("mic gagal start:", e.message); }
+}
+
+// V20.3: Potong suara MAVIX aja, JANGAN hapus ember. Ember itu omongan BARU kamu dari 0ms.
+function potongLangsung(){
+  sedangPause = false;
+  baruSajaPause = false;
+  window.MAVIX.sedangPause = false;
+  window.MAVIX.sedangJeda = false;
+  try { if (window.MAVIX.audioServer) { window.MAVIX.audioServer.pause(); window.MAVIX.audioServer = null; } } catch(e) {}
+  if (typeof stopBicara === 'function') stopBicara();
+  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch(e) {}
+  window.MAVIX.sedangNgomong = false;
+  window.MAVIX.terakhirBicara = Date.now();
+  panggilGantiMukaTelinga('mikir');
+}
+
+// ===== MULAI DENGAR - DIPANGGIL SAAT TOMBOL DITEKAN =====
+function mulaiDengar() {
+  var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) { alert('Browser ini tidak support mic. Pakai Chrome ya.'); return; }
+  if (!recognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'id-ID';
+    recognition.interimResults = true;
+    recognition.continuous = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = function(event) {
+      var finalBaru = "";
+      var interimBaru = "";
+      for (var i = 0; i < event.results.length; i++) {
+        var isi = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalBaru += " " + isi;
+        } else {
+          interimBaru += " " + isi;
+        }
+      }
+      emberFinal = filterTelinga(finalBaru);
+      teksInterim = filterTelinga(interimBaru);
+      teksFinal = emberFinal;
+      console.log("MAVIX dengar - final:", emberFinal, "| interim:", teksInterim);
+      panggilGantiMukaTelinga('mikir');
+      if (timerJedaDiam) clearTimeout(timerJedaDiam);
+      timerJedaDiam = setTimeout(function(){
+        console.log("MAVIX diam, masih menunggu tombol dilepas. ember:", emberFinal);
+      }, 800);
+    };
+
+    recognition.onend = function() {
+      if (sedangLepas) return;
+      if (sedangDitahan && !sedangPotong) {
+        try { recognition.start(); } catch(e) {}
+        return;
+      }
+      sedangMendengar = false;
+      matiinUkurVolume();
+      if (!window.MAVIX.sedangNgomong && !sedangPause) panggilGantiMukaTelinga('diam');
+    };
+
+    recognition.onerror = function(e) {
+      console.log("mic error:", e.error);
+      if (e.error === 'not-allowed') {
+        sedangMendengar = false;
+        sedangDitahan = false;
+        matiinUkurVolume();
+        alert('Mic belum diizinkan, izinkan dulu ya.');
+      }
+      if (sedangDitahan && !sedangPotong && !sedangLepas && e.error !== 'not-allowed') {
+        setTimeout(function(){ try { recognition.start(); } catch(err){} }, 100);
+      }
+    };
+  }
+
+  waktuTekan = Date.now();
+  if (timerNahan) clearTimeout(timerNahan);
+  timerNahan = null;
+
+  // V20.3: Inget posisi awal
+  sedangPauseAwal = sedangPause;
+  var lagiNgomongAwal = window.MAVIX.sedangNgomong && !sedangPause;
+
+  // ===== V20.3: KASUS 1 - MAVIX LAGI BICARA & BELUM PAUSE =====
+  // Dulu: cuma PAUSE, mic belum nyala. Sekarang: PAUSE + DENGAR dari 0ms kayak DIAM
+  if (lagiNgomongAwal) {
+    pauseBicara();
+    baruSajaPause = true;
+    sedangDitahan = true;
+    mulaiDengarBaru(); // V20.3: langsung dengerin dari 0ms
+    // Timer 150ms cuma buat mutusin: kalau masih ditahan, ini TAHAN = POTONG
+    timerNahan = setTimeout(function(){
+      if (!sedangDitahan) return;
+      if (!baruSajaPause) return;
+      console.log("Tahan >150ms saat bicara -> POTONG, mic udah jalan dari 0ms");
+      baruSajaPause = false;
+      potongLangsung();
+    }, 150);
+    return;
+  }
+
+  // ===== V20.3: KASUS 2 - MAVIX LAGI PAUSE =====
+  // Dulu: cuma nunggu, mic belum nyala. Sekarang: DENGAR dari 0ms kayak DIAM
+  if (sedangPause) {
+    baruSajaPause = false;
+    sedangDitahan = true;
+    mulaiDengarBaru(); // V20.3: langsung dengerin dari 0ms
+    timerNahan = setTimeout(function(){
+      if (!sedangDitahan) return;
+      if (!sedangPause) return;
+      console.log("Tahan >150ms saat PAUSE -> POTONG, mic udah jalan dari 0ms");
+      potongLangsung();
+    }, 150);
+    return;
+  }
+
+  // ===== V20.3: KASUS 3 - MAVIX DIAM =====
+  // Tetep sama kayak dulu, ini yang jadi patokan
+  mulaiDengarBaru();
+}
+
+// ===== BERHENTI DENGAR - DIPANGGIL SAAT TOMBOL DILEPAS =====
+function berhentiDengerin() {
+  if (sedangLepas) return;
+
+  var lamaTahan = Date.now() - waktuTekan;
+  if (timerNahan) clearTimeout(timerNahan);
+  timerNahan = null;
+
+  // ===== V20.3: Lepas <150ms = KLIK, buang omongan, balik ke posisi awal =====
+  // Ini yang bikin serasi Bos. Mic udah jalan dari 0ms, tapi kalau ternyata cuma klik, dibuang aja.
+  if (lamaTahan < 150) {
+    console.log("Lepas <150ms -> KLIK, buang omongan. Lama tahan:", lamaTahan);
+    sedangDitahan = false;
+    sedangMendengar = false;
+    try { if (recognition) recognition.stop(); } catch(e) {}
+    matiinUkurVolume();
+    emberFinal = "";
+    teksFinal = "";
+    teksInterim = "";
+    if (sedangPauseAwal) {
+      // Tadi udah PAUSE, klik = LANJUT
+      console.log("Klik cepat <150ms saat PAUSE -> LANJUT cerita");
+      lanjutBicara();
+    } else if (baruSajaPause) {
+      // Tadi lagi NGOMONG, klik = TETEP PAUSE
+      console.log("Disentuh <150ms saat bicara -> tetap PAUSE, tidak potong");
+      panggilGantiMukaTelinga('diam');
+    } else {
+      // Tadi DIAM, klik = kesenggol, buang aja
+      console.log("Lepas <150ms saat diam -> kesenggol, dibuang.");
+      panggilGantiMukaTelinga('diam');
+    }
+    baruSajaPause = false;
+    return;
+  }
+
+  // ===== V20.3: Lepas >150ms = TAHAN, kirim. Sama buat semua kasus =====
+  // Kalau tadi lagi NGOMONG / PAUSE dan belum ke-potong (timer kelewat), potong di sini
+  if (baruSajaPause || sedangPause) {
+    console.log("Tahan >150ms -> POTONG dan dengar");
+    potongLangsung();
+  }
+  baruSajaPause = false;
+
+  sedangLepas = true;
+  sedangDitahan = false;
+  sedangMendengar = false;
+  if (timerJedaDiam) clearTimeout(timerJedaDiam);
+
+  setTimeout(function(){
+    var teksBuatDikirim = "";
+    var finalBersih = filterTelinga(emberFinal);
+    var interimBersih = filterTelinga(teksInterim);
+
+    if (finalBersih) {
+      if (interimBersih && !finalBersih.includes(interimBersih)) {
+        teksBuatDikirim = filterTelinga(finalBersih + " " + interimBersih);
+      } else {
+        teksBuatDikirim = finalBersih;
+      }
+    } else {
+      teksBuatDikirim = interimBersih;
+    }
+
+    try { if (recognition) recognition.stop(); } catch(e) {}
+    matiinUkurVolume();
+    if (!window.MAVIX.sedangNgomong) panggilGantiMukaTelinga('diam');
+    if (teksBuatDikirim) {
+      kirimHasilKeOtak(teksBuatDikirim);
+    } else {
+      console.log("Tidak ada yang dikirim, kamu belum bicara.");
+    }
+    emberFinal = "";
+    teksFinal = "";
+    teksInterim = "";
+    sedangLepas = false;
+  }, 150);
+}
+
+// ===== POTONG BICARA =====
+function potongBicara(autoDengerinLagi = false) {
+  sedangPotong = true;
+  sedangMendengar = false;
+  sedangLepas = false;
+  sedangDitahan = false;
+  sedangPause = false;
+  baruSajaPause = false;
+  window.MAVIX.sedangPause = false;
+  emberFinal = "";
+  teksFinal = "";
+  teksInterim = "";
+  try { if (window.MAVIX.audioServer) { window.MAVIX.audioServer.pause(); window.MAVIX.audioServer = null; } } catch(e) {}
+  if (typeof stopBicara === 'function') stopBicara();
+  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch(e) {}
+  try { if (recognition) recognition.stop(); } catch(e) {}
+  matiinUkurVolume();
+  window.MAVIX.sedangNgomong = false;
+  window.MAVIX.terakhirBicara = Date.now();
+  panggilGantiMukaTelinga('diam');
+  setTimeout(function() {
+    sedangPotong = false;
+    if (autoDengerinLagi) mulaiDengar();
+  }, 150);
+}
+
+window.mulaiDengerin = mulaiDengar;
+window.mulaiDengar = mulaiDengar;
+window.berhentiDengerin = berhentiDengerin;
+window.stopDengerin = berhentiDengerin;
+window.MAVIX.mulaiTelinga = mulaiDengar;
+window.MAVIX.potongBicara = potongBicara;
+window.MAVIX.pauseBicara = pauseBicara;
+window.MAVIX.lanjutBicara = lanjutBicara;
+
 }
