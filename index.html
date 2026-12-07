@@ -61,7 +61,6 @@ window.MAVIX.sedangJeda = false;
 window.MAVIX.mode = localStorage.getItem('modeMavix') || "NGOBROL";
 window.MAVIX.ekspresi = "diam";
 window.MAVIX.sedangKedip = false;
-// PERBAIKAN: preload dua karakter, Mavix + Verra
 ['senang','sedih','kaget','marah','takut','mikir','diam','ngantuk','tidur'].forEach(n=>{
   const a = new Image(); a.src = 'mavix-' + n + '.jpg';
   const b = new Image(); b.src = 'verra-' + n + '.jpg';
@@ -83,10 +82,6 @@ const videoDiam = document.getElementById('video-diam');
 const videoBicara = document.getElementById('video-ngomong');
 let mukaAktif = mukaEl;
 let timerBersih = null;
-
-// PERBAIKAN: prefix karakter ikut suaraAktif dari mulut.js
-// suaraAktif = 'verra' -> prefix 'verra-', suaraAktif = 'mavix' -> prefix 'mavix-'
-// Ubah suara = ubah karakter, otomatis, 1 perintah aja.
 function prefixKarakter(){
   const s = (window.MAVIX && window.MAVIX.suaraAktif) || 'mavix';
   if (String(s).toLowerCase().includes('verra') || String(s).toLowerCase().includes('gadis')) return 'verra';
@@ -98,7 +93,6 @@ function fileKarakter(nama){
 function videoKarakter(nama){
   return prefixKarakter() + '-' + nama + '.mp4';
 }
-// Ganti src video kalau karakternya beda, biar video diam/ngomong ikut ganti
 function setVideoKarakter(videoEl, nama){
   const srcBaru = videoKarakter(nama);
   const srcLama = videoEl.getAttribute('src') || '';
@@ -144,7 +138,6 @@ function tampilVideo(video){
 function gantiMuka(nama){
   window.MAVIX.ekspresi = nama;
   mulaiHitungTidur();
-  // PERBAIKAN: diam / ngomong ganti video sesuai karakter aktif
   if (nama === 'diam'){ setVideoKarakter(videoDiam, 'diam'); tampilVideo(videoDiam); return; }
   if (nama === 'ngomong'){ setVideoKarakter(videoBicara, 'ngomong'); tampilVideo(videoBicara); return; }
   if (nama === 'diam-gambar'){ tampilGambar(fileKarakter('diam')); return; }
@@ -226,7 +219,8 @@ document.addEventListener('mousemove', ()=>{ if (window.MAVIX.ekspresi !== 'tidu
 mulaiHitungTidur();
 </script>
 <script>
-const URL_ROBOT = "https://robot-py.onrender.com";
+// PERBAIKAN: URL server baru, bukan robot-py lagi
+const URL_ROBOT = "https://mavix-assistant.onrender.com";
 function banguninRobot(){
   fetch(URL_ROBOT).then(()=>console.log("Robot masih bangun")).catch(()=>console.log("Robot lagi dibangunin..."));
 }
