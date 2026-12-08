@@ -1,11 +1,13 @@
 // otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN - VIA ROUTER.JS
-// Telinga -> Otak Depan -> Router -> Otak Kecil -> Otak Kecil manggil siapa
+// Telinga -> Router -> Otak Kecil -> Otak Kecil manggil siapa
 // Anak buah: Sapaan, Syaraf, Ingatan, Kalender, DB Mesin
 // Mesin: 1 EMBEDDER + 1 RERANKER Indonesia + 1 QWEN
 // BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
 // Konteks 350 = Prompt 40 + Lemari 80 + Ringkasan 130 + Profil 30 + Tugas 30 + Graph 30 + Tanya Bos 10? -> total dikunci 350 di kode
 // Decay 0 token, lemari 6 laci, jadwal + vektor_cache 0 token, vektor_cache sudah dihapus di db-mesin v8
 // CATATAN ROUTER: File ini TIDAK pasang window.MAVIX sendiri, yang pasang router.js
+// CATATAN GAGAL: Kalau gagal, JANGAN balik null saja. Balik { gagal: true, arah, vec, skorTerdekat, dekat }
+//                 Arah itu PETUNJUK saja untuk Groq, bukan perintah. Router yang bawa ke Otak Depan.
 
 import * as DB from './db-mesin.js';
 import { otakSapaan } from './sapaan.js';
@@ -55,6 +57,36 @@ function decaySkor(laci, waktu, skorCosine) {
   return skorCosine * Math.exp(-umurHari / 30);
 }
 
+// Tebak arah dari kata saja, PETUNJUK saja, bisa salah, Groq yang putusin akhir
+function tebakArah(teksLower) {
+  const t = teksLower || "";
+  if (t.includes("jadwal") || t.includes("besok") || t.includes("lusa") || t.includes("ingatkan") || t.includes("tanggal")) return "jadwal";
+  if (t.includes("jam") && (t.includes("berapa") || t.includes("sekarang"))) return "live-internet";
+  if (t.includes("suka") || t.includes("hobi") || t.includes("nama") || t.includes("ingat") || t.includes("lupa") || t.includes("tambah") || t.includes("ubah") || t.includes("lupakan") || t.includes("hapus")) return "ingatan";
+  if (t.includes("siapa") || t.includes("kapan") || t.includes("dimana") || t.includes("di mana") || t.includes("kenapa") || t.includes("bagaimana") || t.includes("apa")) return "tanya-fakta";
+  if (t.includes("cuaca") || t.includes("harga") || t.includes("berita") || t.includes("hari ini")) return "live-internet";
+  return "umum";
+}
+
+// Cari yang paling dekat di lemari, untuk dibawa ke Router -> Otak Depan
+// Tidak panggil Qwen, tidak panggil Reranker, cuma Cosine + Decay, biar cepat
+async function cariDekat(teks, vec) {
+  try {
+    const semuaLaci = await DB.ambilSemuaLaci();
+    if (!semuaLaci || !semuaLaci.length || !vec) return { skorTerdekat: 0, dekat: [] };
+    const scored = semuaLaci.filter(l => l.vec).map(l => {
+      const laciNama = l.topik || l.laci || "pengetahuan";
+      const skorCos = DB.cosine(vec, l.vec);
+      const skorDecay = decaySkor(laciNama, l.waktu, skorCos);
+      const isi = l.ringkasan || (Array.isArray(l.isi) ? l.isi.join(", ") : l.isi);
+      return { isi: potongKeToken(String(isi || ""), 30), laci: laciNama, skor: skorDecay };
+    }).sort((a, b) => b.skor - a.skor).slice(0, 3);
+    return { skorTerdekat: scored.length ? scored[0].skor : 0, dekat: scored };
+  } catch (e) {
+    return { skorTerdekat: 0, dekat: [] };
+  }
+}
+
 export async function otakKecil(teksAsli) {
   if (!teksAsli) return null;
   await loadMesin();
@@ -100,7 +132,18 @@ export async function otakKecil(teksAsli) {
     }
   }
   if (!hasilKerja) {
-    return { tanyaBalik: "Maksud Bos yang mana?" };
+    // GAGAL: balik ke Router bawa arah + vektor + dekat, jangan tangan kosong
+    const arah = tebakArah(teksPerintahLower);
+    const dekatInfo = await cariDekat(teksPerintah, vec);
+    return {
+      gagal: true,
+      arah: arah,
+      vec: vec,
+      skorTerdekat: dekatInfo.skorTerdekat,
+      dekat: dekatInfo.dekat,
+      alasan: "tidak-ketemu",
+      tanyaBalik: "Maksud Bos yang mana?"
+    };
   }
   let jawabanAkhir = jawabanSapa ? jawabanSapa + " " + hasilKerja : hasilKerja;
   if (Array.isArray(jawabanAkhir)) {
