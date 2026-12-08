@@ -2,6 +2,7 @@
 // - Model GPT-OSS-120B via Groq
 // - SUARA: APIPedia Edge gratis (Gadis / Ardi)
 // - File utama: suara.html (sesuai yang udah diubah Bos)
+// UPDATE: Terima 6 obrolan + 2 ringkasan (ngobrol + fakta penting) dari otak depan
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -27,13 +28,15 @@ app.post('/chat', async (req, res) => {
     if (!GROQ_KEY) {
       return res.json({ jawaban: "Maaf Bos, GROQ_API_KEY belum dipasang di Render." });
     }
-    const { pesan, message, namaBos, kesukaan, perasaan, mode, riwayat, ringkasan, suara } = req.body || {};
+    // UBAH: tambah ringkasanFakta
+    const { pesan, message, namaBos, kesukaan, perasaan, mode, riwayat, ringkasan, ringkasanFakta, suara } = req.body || {};
     const pesanTeks = (pesan || message || "").toString().trim();
     if (!pesanTeks) return res.json({ jawaban: "Bos belum ngomong apa-apa." });
     const nama = (namaBos || "Bos").toString();
     const suka = (kesukaan || "").toString();
     const rasa = (perasaan || "").toString();
     const ringkasanTeks = (ringkasan || "").toString().trim();
+    const ringkasanFaktaTeks = (ringkasanFakta || "").toString().trim();
     const persona = String(suara || "verra").toLowerCase().includes("mavix") ? "mavix" : "verra";
     const namaPersona = persona === "mavix" ? "MAVIX" : "VERRA";
     const gayaPersona = persona === "mavix"
@@ -44,9 +47,14 @@ app.post('/chat', async (req, res) => {
     else if (mode === "SANTAI") aturanMode = "Mode SANTAI. Jawab santai, ramah, boleh bercanda ringan.";
     else if (mode === "BACA") aturanMode = "Mode BACA. Jawab singkat, rapi, seperti membacakan buku.";
     else aturanMode = "Mode NGOBROL. Jawab santai, hangat, seperti teman dekat.";
-    const infoBos = ringkasanTeks
-      ? `Ini ingatan tentang Bos, pakai ini untuk menjawab, jangan tanya lagi yang sudah ada di sini: ${ringkasanTeks}`
-      : `nama=${nama}, suka=${suka}, perasaan=${rasa}`;
+    // UBAH: infoBos sekarang 2 lapis, fakta penting diutamakan, ngobrol buat nyambung
+    let infoBos = `nama=${nama}, suka=${suka}, perasaan=${rasa}`;
+    if (ringkasanFaktaTeks) {
+      infoBos = `FAKTA PENTING TENTANG BOS (jangan dilanggar, jangan dilupakan): ${ringkasanFaktaTeks}`;
+    }
+    if (ringkasanTeks) {
+      infoBos += `\nRINGKASAN NGOBROL TERAKHIR (buat nyambung saja): ${ringkasanTeks}`;
+    }
     const aturanSistem = `${gayaPersona}
 ${aturanMode}
 Aturan:
@@ -58,7 +66,8 @@ Aturan:
 - Bahasa Indonesia santai, jelas, tidak kaku.
 - Jangan kasih jawaban panjang kalau tidak diminta.
 - Jangan pakai emoji berlebihan.`;
-    let historyRaw = Array.isArray(riwayat) ? riwayat.slice(-5) : [];
+    // UBAH: dari slice(-5) jadi slice(-6) - sesuai otak depan baru
+    let historyRaw = Array.isArray(riwayat) ? riwayat.slice(-6) : [];
     if (historyRaw.length && String(historyRaw[historyRaw.length - 1].teks || "").trim() === pesanTeks) {
       historyRaw = historyRaw.slice(0, -1);
     }
