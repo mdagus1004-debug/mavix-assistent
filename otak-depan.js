@@ -1,8 +1,11 @@
-// otak-depan.js - FINAL VIA ROUTER.JS
+// otak-depan.js - MANAJER ONLINE SAJA - VIA ROUTER.JS
+// Tugas: HANYA ke Groq, tidak putuskan offline / online lagi
+// Alur: Telinga -> Router (satpam) -> Router coba Otak Kecil dulu
+//       Kalau Otak Kecil tidak bisa, Router lempar ke sini
+//       Di sini: bawa 6 obrolan + 2 ringkasan -> Groq -> jawab -> balik ke Router
 // Catatan: 1. Otak depan TIDAK simpanChat, hanya otak kecil yang simpan via router
-// 2. Otak depan hanya ke Groq kalau otak kecil tidak bisa jawab, max 100/hari
-// 3. Bawa ke Groq: 6 obrolan + 2 ringkasan (ngobrol + fakta penting) ~2000 token/tanya
-// 4. Semua ke otak kecil HARUS lewat window.MAVIX.router, jangan panggil langsung
+//          2. Otak depan hanya ke Groq, max 100/hari
+//          3. Bawa ke Groq: 6 obrolan + 2 ringkasan (ngobrol + fakta penting) ~2000 token/tanya
 
 window.MAVIX = window.MAVIX || {};
 window.MAVIX.sedangProses = false;
@@ -34,58 +37,15 @@ async function mulaiOtakDepan() {
 async function ambilRiwayatUntukServer() {
   try {
     if (typeof ambilLimaTerakhir === 'function') {
-      // Tetap ambil dari fungsi lama, tapi kita ambil 6 di bawah via slice
       const lima = await ambilLimaTerakhir();
       return lima.map(c => ({ siapa: c.siapa, teks: c.teks }));
     }
     if (typeof ambilSemuaObrolan === 'function') {
       const semua = await ambilSemuaObrolan();
-      // UBAH: dari -5 jadi -6, sesuai catatan 6 obrolan
       return semua.slice(-6).map(c => ({ siapa: c.siapa, teks: c.teks }));
     }
   } catch(e) {}
   return [];
-}
-
-async function ambilGabunganBuatOtakKecil() {
-  const hasil = [];
-  try {
-    if (typeof ambilSemuaBuatOtakKecil === 'function') {
-      const a = await ambilSemuaBuatOtakKecil();
-      if (a) hasil.push(...a);
-    }
-  } catch(e) {}
-  try {
-    if (typeof ambilSemuaJadwalBuatOtakKecil === 'function') {
-      const b = await ambilSemuaJadwalBuatOtakKecil();
-      if (b) hasil.push(...b);
-    }
-  } catch(e) {}
-  return hasil;
-}
-
-async function cariMaksudDepan(teks) {
-  try {
-    if (typeof embeddingTeks !== 'function') return null;
-    const vecTeks = await embeddingTeks(teks);
-    if (!vecTeks) return null;
-    const contoh = {
-      lemari: "nama saya budi saya suka kopi hobi saya mancing",
-      kalender: "catat besok jam 3 pergi ke mall jadwalkan ingatkan",
-      tanya: "apa itu kopi kenapa langit biru jelaskan"
-    };
-    let terbaik = { maksud: null, skor: 0 };
-    for (let k of Object.keys(contoh)) {
-      const v = await embeddingTeks(contoh[k]);
-      let dot = 0, na = 0, nb = 0;
-      const n = Math.min(vecTeks.length, v.length);
-      for (let i = 0; i < n; i++) { dot += vecTeks[i] * v[i]; na += vecTeks[i] * vecTeks[i]; nb += v[i] * v[i]; }
-      const s = dot / (Math.sqrt(na) * Math.sqrt(nb) + 1e-8);
-      if (s > terbaik.skor) terbaik = { maksud: k, skor: s };
-    }
-    if (terbaik.skor < 0.5) return null;
-    return terbaik.maksud;
-  } catch(e) { return null; }
 }
 
 window.MAVIX.tahanJadwal = null;
@@ -144,7 +104,9 @@ window.MAVIX.laporLepasJadwal = async function(id, tipe, el){
   }
 };
 
-async function tanyaKeMAVIX(teksBos) {
+// MANAJER ONLINE: Telinga -> Router -> ke sini, HANYA kalau offline tidak bisa jawab
+// Dipanggil lewat router.js: window.MAVIX.router.tanyaOnline(teks)
+async function tanyaOnline(teksBos) {
   if (!teksBos) return "";
   const teks = String(teksBos).trim();
   if (!teks) return "";
@@ -168,85 +130,18 @@ async function tanyaKeMAVIX(teksBos) {
     if (typeof bicara === 'function') await bicara(teksSuara);
   };
   try {
-    // DIHAPUS: simpanChat(teks, "user") - biar otak kecil saja yang simpan via router
     if (!masihTerbaru()) return "";
-
-    const maksud = await cariMaksudDepan(teks);
-    const tKecil = teks.toLowerCase();
-
-    if (maksud === "lemari" || tKecil.includes("tadi saya bilang") === false && tKecil.includes("tadi aku bilang") === false) {
-      if (typeof perintahLemariViaChat === 'function') {
-        try {
-          const jawabLemari = await perintahLemariViaChat(teks);
-          if (!masihTerbaru()) return "";
-          if (jawabLemari) {
-            // DIHAPUS: simpanChat(jawabLemari, "mavix")
-            try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
-            try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
-            await bicaraSekali(jawabLemari);
-            return jawabLemari;
-          }
-        } catch(e) { console.log("lemari error:", e); }
-      }
-    }
-
-    if (typeof bedahPerintah === 'function' && !tKecil.includes("tadi saya bilang") && !tKecil.includes("tadi aku bilang") && !tKecil.includes("tadi gue bilang")) {
-      try { await bedahPerintah(teks); } catch(e) {}
-      try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
-      try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
-    }
-    if (!masihTerbaru()) return "";
-
-    if (maksud === "lemari") {
-      let konfirmasi = "Siap Bos, sudah saya ingat.";
-      // DIHAPUS: simpanChat(konfirmasi, "mavix")
-      await bicaraSekali(konfirmasi);
-      return konfirmasi;
-    }
-
-    if (typeof perintahKalenderViaChat === 'function' && (maksud === "kalender" || maksud === null)) {
-      try {
-        const jawabKalender = await perintahKalenderViaChat(teks);
-        if (!masihTerbaru()) return "";
-        if (jawabKalender) {
-          // DIHAPUS: simpanChat(jawabKalender, "mavix")
-          await bicaraSekali(jawabKalender);
-          return jawabKalender;
-        }
-      } catch(e) { console.log("kalender error:", e); }
-    }
-
-    if (!masihTerbaru()) return "";
-    // VIA ROUTER: otak depan -> router -> otak kecil
-    if (typeof window.MAVIX.router?.otakKecil === 'function') {
-      window.MAVIX.bicaraOlehDepan = true;
-      let jawabKecil = null;
-      try { jawabKecil = await window.MAVIX.router.otakKecil(teks, ambilGabunganBuatOtakKecil); } finally { window.MAVIX.bicaraOlehDepan = false; }
-      if (!masihTerbaru()) return "";
-      if (jawabKecil && !jawabKecil.tanyaBalik) {
-        const teksJawab = typeof jawabKecil === 'string' ? jawabKecil : jawabKecil.teks;
-        if (teksJawab) {
-          // DIHAPUS: simpanChat(teksJawab, "mavix") - otak kecil sudah simpan di dalamnya
-          await bicaraSekali(teksJawab);
-          return teksJawab;
-        }
-      }
-      if (jawabKecil && jawabKecil.tanyaBalik) {
-        await bicaraSekali(jawabKecil.tanyaBalik);
-        return jawabKecil.tanyaBalik;
-      }
-    }
 
     const riwayat = await ambilRiwayatUntukServer();
     if (!masihTerbaru()) return "";
-    // UBAH: dari slice(-2) jadi slice(-6) - 6 obrolan ke Groq
+    // 6 obrolan ke Groq
     const riwayatPendek = riwayat.slice(-6);
     const timerTimeout = setTimeout(() => { try { controllerSaya.abort(); } catch(e) {} }, 25000);
     try {
       const res = await fetch(URL_SERVER + "/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // UBAH: kirim 2 ringkasan, bukan 1 lagi
+        // Kirim 2 ringkasan, bukan 1 lagi
         body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, ringkasanFakta: ringkasanFakta, suara: window.MAVIX.suaraAktif || "verra" }),
         signal: controllerSaya.signal
       });
@@ -257,12 +152,7 @@ async function tanyaKeMAVIX(teksBos) {
       if (!jawaban) throw new Error("Jawaban kosong");
       try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
       try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
-      // VIA ROUTER: otak depan -> router -> otak kecil -> simpan jawaban Groq
-      try {
-        if (typeof window.MAVIX.router?.simpanJawabanGroq === 'function') {
-          await window.MAVIX.router.simpanJawabanGroq(jawaban);
-        }
-      } catch(e) {}
+      // TIDAK simpan di sini, router yang titip simpan ke otak kecil
       await bicaraSekali(jawaban);
       return jawaban;
     } finally {
@@ -273,7 +163,7 @@ async function tanyaKeMAVIX(teksBos) {
     console.log("otak-depan error:", e);
     if (!masihTerbaru()) return "";
     const fallback = "Maaf Bos, saya lagi agak susah mikir. Coba ulangi ya Bos.";
-    // DIHAPUS: simpanChat(fallback, "mavix")
+    // TIDAK simpan fallback, biar obrolan tidak kotor
     await bicaraSekali(fallback);
     return fallback;
   } finally {
@@ -281,5 +171,7 @@ async function tanyaKeMAVIX(teksBos) {
   }
 }
 
-window.tanyaKeMAVIX = tanyaKeMAVIX;
+// Biar router.js bisa panggil
+window.MAVIX.tanyaOnline = tanyaOnline;
+window.tanyaKeMAVIX = tanyaOnline;
 window.mulaiOtakDepan = mulaiOtakDepan;
