@@ -5,6 +5,7 @@
 // BUDGET 500 TOKEN: konteks maks 350, sisa 150 untuk jawab Qwen
 // lemari sekarang 6 laci: preferensi, hubungan, peristiwa, pengetahuan, instruksi, koreksi
 // identitas + orang pindah ke profil, supaya tidak duplikat
+// UPDATE OTAK DEPAN: tambah ambilRingkasan + ambilRingkasanFakta + ambilSemuaObrolan + ambilEnamTerakhir
 
 const DB_NAMA = "OtakKecilCS";
 let db = null;
@@ -298,4 +299,53 @@ export async function ambilSemuaProfil() {
     req.onsuccess = () => res(req.result || []);
     req.onerror = () => res([]);
   });
+}
+
+// ============ TAMBAHAN UNTUK OTAK DEPAN BARU - JANGAN UBAH YANG LAMA ============
+// 1. Alias ringkasan ngobrol, biar otak depan lama tetap jalan
+export async function ambilRingkasan() {
+  return await ambilRingkasanTerakhir();
+}
+
+// 2. Ringkasan FAKTA PENTING - dari profil + lemari yang tidak boleh lupa
+// Isi: identitas + orang + preferensi + instruksi
+// Ini yang dikirim sebagai ringkasanFakta ke Groq
+export async function ambilRingkasanFakta() {
+  try {
+    const parts = [];
+    const identitas = await ambilProfil("identitas");
+    if (identitas && identitas.length) parts.push("identitas: " + identitas.join(", "));
+    const orang = await ambilProfil("orang");
+    if (orang && orang.length) parts.push("orang: " + orang.slice(-5).join(", "));
+    const semuaLaci = await ambilSemuaLaci();
+    for (const l of semuaLaci) {
+      const namaLaci = l.laci || l.topik || "";
+      if (namaLaci === "preferensi" || namaLaci === "instruksi") {
+        const isi = l.ringkasan || (Array.isArray(l.isi) ? l.isi.join(", ") : l.isi);
+        if (isi) parts.push(namaLaci + ": " + isi);
+      }
+    }
+    return parts.join(" | ").slice(0, 430);
+  } catch(e) { return ""; }
+}
+
+// 3. Obrolan untuk otak depan - ambil 6 terakhir, bukan 5 lagi
+export async function ambilSemuaObrolan() {
+  if (!db) await bukaDB();
+  return new Promise((res) => {
+    const tx = db.transaction("obrolan", "readonly");
+    const req = tx.objectStore("obrolan").getAll();
+    req.onsuccess = () => res(req.result || []);
+    req.onerror = () => res([]);
+  });
+}
+
+export async function ambilEnamTerakhir() {
+  const semua = await ambilSemuaObrolan();
+  return semua.slice(-6);
+}
+
+// Alias lama biar tidak error, isinya sekarang 6 juga
+export async function ambilLimaTerakhir() {
+  return await ambilEnamTerakhir();
 }
