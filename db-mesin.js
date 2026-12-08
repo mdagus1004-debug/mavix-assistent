@@ -1,8 +1,9 @@
-// db-mesin.js - 1 DB, 2 Laci Pisah
-// Laci 1: lemari + obrolan = Ingatan
-// Laci 2: jadwal = Kalender
-// Mesinnya 1, isinya pisah
-// BUDGET 300 TOKEN: obrolan mentah maks 20, masuk 1 keluar 1, supaya Qwen tidak baca 1000 obrolan
+// db-mesin.js - v7 - 1 DB, 7 Kotak Pisah
+// Kotak lama 3: lemari + obrolan + jadwal
+// Kotak baru 4: ringkasan + tugas + profil + vektor_cache
+// BUDGET 300 TOKEN: konteks maks 200, sisa 100 untuk jawab Qwen
+// lemari sekarang 6 laci: preferensi, hubungan, peristiwa, pengetahuan, instruksi, koreksi
+// identitas + orang pindah ke profil, supaya tidak duplikat
 
 const DB_NAMA = "OtakKecilCS";
 let db = null;
@@ -13,12 +14,17 @@ export function setEmbedding(fn) { fnEmbedding = fn; }
 export function bukaDB() {
   return new Promise((res, rej) => {
     if (db) { res(db); return; }
-    const req = indexedDB.open(DB_NAMA, 6);
+    const req = indexedDB.open(DB_NAMA, 7);
     req.onupgradeneeded = () => {
       const d = req.result;
       if (!d.objectStoreNames.contains("lemari")) d.createObjectStore("lemari", { keyPath: "laci" });
       if (!d.objectStoreNames.contains("obrolan")) d.createObjectStore("obrolan", { keyPath: "id", autoIncrement: true });
       if (!d.objectStoreNames.contains("jadwal")) d.createObjectStore("jadwal", { keyPath: "id", autoIncrement: true });
+      // BARU v7: 4 kotak baru, tidak hapus yang lama
+      if (!d.objectStoreNames.contains("ringkasan")) d.createObjectStore("ringkasan", { keyPath: "id", autoIncrement: true });
+      if (!d.objectStoreNames.contains("tugas")) d.createObjectStore("tugas", { keyPath: "id", autoIncrement: true });
+      if (!d.objectStoreNames.contains("profil")) d.createObjectStore("profil", { keyPath: "laci" });
+      if (!d.objectStoreNames.contains("vektor_cache")) d.createObjectStore("vektor_cache", { keyPath: "teksBersih" });
     };
     req.onsuccess = () => { db = req.result; res(db); };
     req.onerror = () => rej(req.error);
@@ -30,11 +36,53 @@ export function teksBersih(teks) {
   return String(teks || "").toLowerCase().replace(/[.,!?;:"]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+// BARU v7: vecDari pakai cache, 0 token ke Qwen, bikin HP lebih cepat
 export async function vecDari(teks) {
   if (!fnEmbedding) return null;
+  const bersih = teksBersih(teks);
+  if (!bersih) return null;
   try {
-    const v = await fnEmbedding(teksBersih(teks));
-    return Array.isArray(v) ? v : (v && v.data ? Array.from(v.data) : null);
+    if (!db) await bukaDB();
+    // 1. Cek cache dulu
+    const dariCache = await new Promise((res) => {
+      try {
+        const tx = db.transaction("vektor_cache", "readonly");
+        const req = tx.objectStore("vektor_cache").get(bersih);
+        req.onsuccess = () => res(req.result || null);
+        req.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+    // Kalau ada dan umur < 7 hari, pakai cache, tidak hitung lagi
+    if (dariCache && dariCache.vec && (Date.now() - dariCache.waktu) < 7 * 24 * 60 * 60 * 1000) {
+      return dariCache.vec;
+    }
+    // 2. Kalau tidak ada / sudah basi, hitung baru
+    const v = await fnEmbedding(bersih);
+    const vec = Array.isArray(v) ? v : (v && v.data ? Array.from(v.data) : null);
+    if (!vec) return null;
+    // 3. Simpan ke cache, maks 100, yang lama hapus otomatis
+    try {
+      const tx = db.transaction("vektor_cache", "readwrite");
+      tx.objectStore("vektor_cache").put({ teksBersih: bersih, vec, waktu: Date.now() });
+      tx.oncomplete = async () => {
+        try {
+          const semua = await new Promise((r) => {
+            const t2 = db.transaction("vektor_cache", "readonly");
+            const q = t2.objectStore("vektor_cache").getAll();
+            q.onsuccess = () => r(q.result || []);
+            q.onerror = () => r([]);
+          });
+          if (semua.length > 100) {
+            const urut = [...semua].sort((a, b) => a.waktu - b.waktu);
+            const hapus = urut.slice(0, semua.length - 100);
+            const tx2 = db.transaction("vektor_cache", "readwrite");
+            const store = tx2.objectStore("vektor_cache");
+            for (const h of hapus) store.delete(h.teksBersih);
+          }
+        } catch (e) {}
+      };
+    } catch (e) {}
+    return vec;
   } catch (e) { return null; }
 }
 
@@ -47,8 +95,12 @@ export function cosine(a, b) {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
-// ============ LACI 1 - INGATAN ============
+// ============ KOTAK 1 - LEMARI - 6 LACI SAJA ============
 export async function simpanLaci(laci, isi) {
+  // DIPERBAIKI v7: identitas + orang tidak simpan di lemari lagi, pindah ke profil
+  if (laci === "identitas" || laci === "orang") {
+    return await simpanProfil(laci, isi);
+  }
   if (!db) await bukaDB();
   const arr = Array.isArray(isi) ? isi : [isi];
   const gabung = arr.join(", ");
@@ -66,6 +118,10 @@ export async function simpanLaci(laci, isi) {
 }
 
 export async function ambilCatatan(laci) {
+  // DIPERBAIKI v7: kalau cari identitas / orang, ambil dari profil
+  if (laci === "identitas" || laci === "orang") {
+    return await ambilProfil(laci);
+  }
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("lemari", "readonly");
@@ -85,7 +141,7 @@ export async function ambilSemuaLaci() {
   });
 }
 
-// ============ LACI 2 - KALENDER - PISAH TOTAL ============
+// ============ KOTAK 2 - JADWAL - PISAH TOTAL ============
 export async function simpanJadwal(data) {
   if (!db) await bukaDB();
   return new Promise(async (res) => {
@@ -133,7 +189,7 @@ export async function hapusJadwal(id) {
   });
 }
 
-// ============ OBROLAN - tetap pisah - FIFO 20 ============
+// ============ KOTAK 3 - OBROLAN - FIFO 20 ============
 export async function simpanChat(teks, siapa) {
   if (!db) await bukaDB();
   const vec = await vecDari(teks);
@@ -144,8 +200,6 @@ export async function simpanChat(teks, siapa) {
     tx.onerror = () => res(false);
   });
   if (!simpanOk) return false;
-  // DIPERBAIKI: FIFO 20 - masuk 1, keluar 1 yang paling lama, supaya tidak jadi 1000
-  // Supaya Qwen tidak baca 1000 obrolan, dan HP tidak penuh
   try {
     const semua = await new Promise((res) => {
       const tx = db.transaction("obrolan", "readonly");
@@ -154,7 +208,6 @@ export async function simpanChat(teks, siapa) {
       req.onerror = () => res([]);
     });
     if (semua.length > 20) {
-      // Urut dari yang paling lama dulu, hapus kelebihannya
       const urutLama = [...semua].sort((a, b) => (a.waktu || a.id || 0) - (b.waktu || b.id || 0));
       const hapus = urutLama.slice(0, semua.length - 20);
       await new Promise((res) => {
@@ -169,4 +222,122 @@ export async function simpanChat(teks, siapa) {
     }
   } catch (e) { }
   return true;
+}
+
+// ============ BARU v7 - KOTAK 4 - RINGKASAN - 70 TOKEN ============
+export async function simpanRingkasan(teksRingkasan) {
+  if (!db) await bukaDB();
+  const potong = String(teksRingkasan || "").slice(0, 430);
+  const vec = await vecDari(potong);
+  const ok = await new Promise((res) => {
+    const tx = db.transaction("ringkasan", "readwrite");
+    tx.objectStore("ringkasan").add({ teks: potong, teksBersih: teksBersih(potong), waktu: Date.now(), vec, sumber: "ringkasan", ringkasan: potong, topik: "ringkasan" });
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => res(false);
+  });
+  if (!ok) return false;
+  try {
+    const semua = await ambilSemuaRingkasan();
+    if (semua.length > 30) {
+      const urut = [...semua].sort((a, b) => a.waktu - b.waktu);
+      const hapus = urut.slice(0, semua.length - 30);
+      await new Promise((res) => {
+        const tx = db.transaction("ringkasan", "readwrite");
+        const store = tx.objectStore("ringkasan");
+        for (const h of hapus) store.delete(h.id);
+        tx.oncomplete = () => res(true);
+        tx.onerror = () => res(true);
+      });
+    }
+  } catch (e) {}
+  return true;
+}
+
+export async function ambilSemuaRingkasan() {
+  if (!db) await bukaDB();
+  return new Promise((res) => {
+    const tx = db.transaction("ringkasan", "readonly");
+    const req = tx.objectStore("ringkasan").getAll();
+    req.onsuccess = () => res(req.result || []);
+    req.onerror = () => res([]);
+  });
+}
+
+export async function ambilRingkasanTerakhir() {
+  const semua = await ambilSemuaRingkasan();
+  if (!semua.length) return "";
+  semua.sort((a, b) => b.waktu - a.waktu);
+  return semua[0].teks || "";
+}
+
+// ============ BARU v7 - KOTAK 5 - TUGAS - 20 TOKEN ============
+export async function simpanTugas(data) {
+  if (!db) await bukaDB();
+  const kegiatan = data.kegiatan || data.teks || "tugas tanpa judul";
+  const vec = await vecDari(kegiatan);
+  return new Promise((res) => {
+    const tx = db.transaction("tugas", "readwrite");
+    tx.objectStore("tugas").add({ kegiatan, judul: kegiatan, status: data.status || "belum", waktu: Date.now(), teksBersih: teksBersih(kegiatan), vec, sumber: "tugas", ringkasan: kegiatan.slice(0, 120), topik: "tugas" });
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => res(false);
+  });
+}
+
+export async function ambilSemuaTugas() {
+  if (!db) await bukaDB();
+  return new Promise((res) => {
+    const tx = db.transaction("tugas", "readonly");
+    const req = tx.objectStore("tugas").getAll();
+    req.onsuccess = () => res(req.result || []);
+    req.onerror = () => res([]);
+  });
+}
+
+export async function hapusTugas(id) {
+  if (!db) await bukaDB();
+  return new Promise((res) => {
+    const tx = db.transaction("tugas", "readwrite");
+    tx.objectStore("tugas").delete(Number(id));
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => res(false);
+  });
+}
+
+// ============ BARU v7 - KOTAK 6 - PROFIL - 20 TOKEN ============
+export async function simpanProfil(laci, isi) {
+  if (!db) await bukaDB();
+  const arr = Array.isArray(isi) ? isi : [isi];
+  // Profil maks 20 orang saja, yang lama hapus otomatis
+  let simpanArr = arr;
+  if (laci === "orang" && arr.length > 20) simpanArr = arr.slice(-20);
+  // identitas maks 1 saja, sekarang saja, supaya 20 token, tidak usah dulu
+  if (laci === "identitas" && arr.length > 1) simpanArr = arr.slice(-1);
+  const gabung = simpanArr.join(", ");
+  const vec = await vecDari(gabung);
+  return new Promise((res) => {
+    const tx = db.transaction("profil", "readwrite");
+    tx.objectStore("profil").put({ laci, isi: simpanArr, teksBersih: teksBersih(gabung), vec, waktu: Date.now(), sumber: "profil", ringkasan: gabung.slice(0, 120), topik: laci });
+    tx.oncomplete = () => res(true);
+    tx.onerror = () => res(false);
+  });
+}
+
+export async function ambilProfil(laci) {
+  if (!db) await bukaDB();
+  return new Promise((res) => {
+    const tx = db.transaction("profil", "readonly");
+    const req = tx.objectStore("profil").get(laci);
+    req.onsuccess = () => res(req.result && Array.isArray(req.result.isi) ? req.result.isi : []);
+    req.onerror = () => res([]);
+  });
+}
+
+export async function ambilSemuaProfil() {
+  if (!db) await bukaDB();
+  return new Promise((res) => {
+    const tx = db.transaction("profil", "readonly");
+    const req = tx.objectStore("profil").getAll();
+    req.onsuccess = () => res(req.result || []);
+    req.onerror = () => res([]);
+  });
 }
