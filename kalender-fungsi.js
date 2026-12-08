@@ -1,0 +1,139 @@
+// kalender-fungsi.js - Cuma pecah tanggal + jam, gak ada DB
+// DB-nya pake db-mesin.js, lewat Otak Kecil
+
+import * as DB from './db-mesin.js';
+
+const DAFTAR_BULAN_NAMA = ["","januari","februari","maret","april","mei","juni","juli","agustus","september","oktober","november","desember"];
+const DAFTAR_HARI = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+const MAP_BULAN = {januari:1, jan:1, februari:2, feb:2, maret:3, mar:3, april:4, apr:4, mei:5, juni:6, jun:6, juli:7, jul:7, agustus:8, agu:8, september:9, sep:9, oktober:10, okt:10, november:11, nov:11, desember:12, des:12};
+
+function hitungHari(tanggal, bulan, tahun){
+  try{
+    let d = new Date(Number(tahun), Number(bulan)-1, Number(tanggal));
+    if(isNaN(d.getTime())) return "";
+    return DAFTAR_HARI[d.getDay()];
+  }catch(e){ return ""; }
+}
+
+function pecahTanggalDariTeks(t){
+  let now = new Date();
+  let m = t.match(/(?:tanggal\s*)?(\d{1,2})\s*(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|sep|okt|nov|des)\s*(\d{4})?/);
+  if (m) return { tanggal: Number(m[1]), bulan: MAP_BULAN[m[2]], tahun: m[3] ? Number(m[3]) : now.getFullYear(), teksAsli: m[0] };
+  m = t.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+  if (m) return { tanggal: Number(m[1]), bulan: Number(m[2]), tahun: m[3] ? Number(m[3].length===2 ? "20"+m[3] : m[3]) : now.getFullYear(), teksAsli: m[0] };
+  if (t.includes("lusa")) { let d=new Date(); d.setDate(d.getDate()+2); return { tanggal:d.getDate(), bulan:d.getMonth()+1, tahun:d.getFullYear(), teksAsli:"lusa" }; }
+  if (t.includes("besok")) { let d=new Date(); d.setDate(d.getDate()+1); return { tanggal:d.getDate(), bulan:d.getMonth()+1, tahun:d.getFullYear(), teksAsli:"besok" }; }
+  if (t.includes("hari ini")) return { tanggal: now.getDate(), bulan: now.getMonth()+1, tahun: now.getFullYear(), teksAsli:"hari ini" };
+  return null;
+}
+
+function ubahJamSesuaiWaktu(jamAngka, kataWaktu){
+  if (!kataWaktu) return { jam: String(jamAngka).padStart(2,"0") };
+  kataWaktu = kataWaktu.toLowerCase();
+  if (kataWaktu === "pagi") {
+    if (jamAngka === 12) return { jam: "00" };
+    return { jam: String(jamAngka).padStart(2,"0") };
+  }
+  if (kataWaktu === "siang") {
+    if (jamAngka === 12) return { jam: "12" };
+    if (jamAngka >= 1 && jamAngka <= 5) return { jam: String(jamAngka+12).padStart(2,"0") };
+    return { jam: String(jamAngka).padStart(2,"0") };
+  }
+  if (kataWaktu === "sore") {
+    if (jamAngka >= 1 && jamAngka <= 6) return { jam: String(jamAngka+12).padStart(2,"0") };
+    return { jam: String(jamAngka).padStart(2,"0") };
+  }
+  if (kataWaktu === "malam" || kataWaktu === "malem") {
+    if (jamAngka === 12) return { jam: "00" };
+    if (jamAngka >= 1 && jamAngka <= 11) return { jam: String(jamAngka+12).padStart(2,"0") };
+    return { jam: String(jamAngka).padStart(2,"0") };
+  }
+  return { jam: String(jamAngka).padStart(2,"0") };
+}
+
+function pecahJamDariTeks(t){
+  let s = t.toLowerCase();
+  let m = s.match(/jam\s+setengah\s+(\d{1,2})\s*(pagi|siang|sore|malam|malem)?/);
+  if (m) {
+    let jamAngka = Number(m[1]); let menit = 30;
+    let jamFinal = jamAngka - 1; if (jamFinal < 0) jamFinal = 23;
+    let hasil = ubahJamSesuaiWaktu(jamFinal, m[2]);
+    return { jam: hasil.jam, menit: menit, teksAsli: m[0] };
+  }
+  m = s.match(/jam\s+(\d{1,2})\s+kurang\s+(\d{1,2}|seperempat|setengah)/);
+  if (m) {
+    let jamAngka = Number(m[1]); let kurang = m[2]==="seperempat" ? 15 : m[2]==="setengah" ? 30 : Number(m[2]);
+    let total = jamAngka*60 - kurang; if (total < 0) total += 1440;
+    let jamFinal = Math.floor(total/60); let menit = total%60;
+    return { jam: String(jamFinal).padStart(2,"0"), menit: String(menit).padStart(2,"0"), teksAsli: m[0] };
+  }
+  m = s.match(/jam\s+(\d{1,2})\s*(?:lewat|lebih)\s+(\d{1,2}|seperempat|setengah)/);
+  if (m) {
+    let jamAngka = Number(m[1]); let tambah = m[2]==="seperempat" ? 15 : m[2]==="setengah" ? 30 : Number(m[2]);
+    let total = jamAngka*60 + tambah; let jamFinal = Math.floor(total/60)%24; let menit = total%60;
+    return { jam: String(jamFinal).padStart(2,"0"), menit: String(menit).padStart(2,"0"), teksAsli: m[0] };
+  }
+  m = s.match(/jam\s+(\d{1,2})\s+seperempat/);
+  if (m) return { jam: String(Number(m[1])).padStart(2,"0"), menit: "15", teksAsli: m[0] };
+  m = s.match(/jam\s+(\d{1,2})(?:[:.\s](\d{2}))?\s*(pagi|siang|sore|malam|malem)?/);
+  if (m) {
+    let jamAngka = Number(m[1]); let menit = m[2] || "00";
+    let hasil = ubahJamSesuaiWaktu(jamAngka, m[3]);
+    return { jam: hasil.jam, menit: String(menit).padStart(2,"0"), teksAsli: m[0] };
+  }
+  return null;
+}
+
+function pecahSatuJadwal(potongan){
+  let s = " " + potongan.toLowerCase() + " ";
+  let pTgl = pecahTanggalDariTeks(s);
+  if (!pTgl) return null;
+  s = s.replace(pTgl.teksAsli, " ");
+  let pJam = pecahJamDariTeks(s);
+  if (!pJam) return null;
+  s = s.replace(pJam.teksAsli, " ");
+  let kegiatan = s.replace(/\b(dan|terus|lalu|sama|catat|tambah|buatkan|jadwalkan|ingatkan|ingetin|ingetkan|jadwal|bikin|masukin|tulis|aku|saya|gue)\b/g, " ").replace(/\s+/g," ").trim();
+  if (!kegiatan || kegiatan.length < 2) return null;
+  return { perintah:"catat", tanggal: pTgl.tanggal, bulan: pTgl.bulan, tahun: pTgl.tahun, jam: pJam.jam, menit: pJam.menit, kegiatan };
+}
+
+// Ini yang dipanggil Otak Kecil
+export async function perintahKalender(teksAsli, vec) {
+  const t = teksAsli.toLowerCase();
+  
+  // HAPUS - cari jadwal yang mirip, hapus
+  if (t.includes("hapus") || t.includes("batal")) {
+    const semua = await DB.ambilSemuaJadwal();
+    let hapusCount = 0;
+    for (let j of semua) {
+      if (!j.vec || !vec) continue;
+      const s = DB.cosine(vec, j.vec);
+      if (s > 0.7) { await DB.hapusJadwal(j.id); hapusCount++; }
+    }
+    if (hapusCount) return "Siap Bos, " + hapusCount + " jadwal sudah dihapus.";
+    return "Tidak ketemu jadwalnya Bos.";
+  }
+
+  // TANYA - "ada jadwal apa besok?"
+  if (t.includes("ada jadwal") || t.includes("jadwal apa") || t.includes("apa jadwal")) {
+    const semua = await DB.ambilSemuaJadwal();
+    if (!semua.length) return "Gak ada jadwal Bos.";
+    const list = semua.slice(0, 3).map(j => j.kegiatan + " tanggal " + j.tanggal + " jam " + j.jam + ":" + j.menit).join(", ");
+    return "Ada Bos: " + list;
+  }
+
+  // CATAT - pecah jadi 1 atau banyak jadwal
+  let potonganList = [t];
+  let pecahKasat = t.split(/,| dan | terus | lalu | sama /);
+  if (pecahKasat.length > 1) {
+    let adaTanggalDiKedua = pecahKasat.slice(1).some(p => pecahTanggalDariTeks(p) && pecahJamDariTeks(p));
+    if (adaTanggalDiKedua) potonganList = pecahKasat;
+  }
+  let hasil = [];
+  for (let pot of potonganList) {
+    let satu = pecahSatuJadwal(pot);
+    if (satu) { await DB.simpanJadwal(satu); hasil.push(satu); }
+  }
+  if (hasil.length) return "Siap Bos, sudah dicatat " + hasil.length + " jadwal.";
+  return null;
+}
