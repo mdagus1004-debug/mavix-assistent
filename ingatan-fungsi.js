@@ -1,10 +1,36 @@
-// ingatan-fungsi.js - Cuma bedah ingatan, gak ada DB
+// ingatan-fungsi.js - Cuma bedah ingatan, gak ada DB - v7
 // DB-nya pake db-mesin.js, lewat Otak Kecil
 // PATOKAN: otak-kecil.js Manajer - panggil perintahLemari(teks, vec) dan bedahPerintah(teks, vec)
+// LACI BARU 6: preferensi, hubungan, peristiwa, pengetahuan, instruksi, koreksi
+// PROFIL PISAH: identitas + orang -> kotak profil, bukan lemari lagi
+// BUDGET 300: Konteks 200 + Sisa 100 untuk jawab = 300
 
 import * as DB from './db-mesin.js';
 
-const DAFTAR_LACI = ["nama", "suka", "hobi", "kota", "pekerjaan", "perasaan", "catatan_mentah"];
+// 6 LACI BARU - lemari v7, bukan 7 lagi
+const DAFTAR_LACI = ["preferensi", "hubungan", "peristiwa", "pengetahuan", "instruksi", "koreksi"];
+
+// LACI PROFIL - pisah ke kotak profil v7
+const DAFTAR_PROFIL = ["identitas", "orang"];
+
+// PETA LACI LAMA KE BARU - supaya data lama tidak hilang
+const PETA_LAMA_KE_BARU = {
+  "nama": "identitas",
+  "kota": "identitas",
+  "pekerjaan": "identitas",
+  "suka": "preferensi",
+  "hobi": "preferensi",
+  "perasaan": "peristiwa",
+  "catatan_mentah": "pengetahuan"
+};
+
+function normalisasiLaci(laci) {
+  if (!laci) return "pengetahuan";
+  if (DAFTAR_LACI.includes(laci)) return laci;
+  if (DAFTAR_PROFIL.includes(laci)) return laci;
+  if (PETA_LAMA_KE_BARU[laci]) return PETA_LAMA_KE_BARU[laci];
+  return "pengetahuan";
+}
 
 function bersihNilai(v) {
   if (!v) return "";
@@ -15,80 +41,102 @@ function bersihNilai(v) {
 
 function samaNilai(a, b) { return String(a).toLowerCase().trim() === String(b).toLowerCase().trim(); }
 
-// BARU: ambil kata target dari perintah hapus / lupakan / ubah / tambah
-// Contoh: "lupakan kopi" -> "kopi", "hapus kopi dari suka" -> "kopi", "lupakan saya suka kopi" -> "kopi"
 function ambilTarget(teks) {
   if (!teks) return "";
   let t = String(teks).toLowerCase().trim();
-  // Buang kata perintah di depan
   t = t.replace(/^(tolong\s+|coba\s+|mavix\s+|bos\s+)/, "");
   t = t.replace(/^(lupakan|lupa|hapus|ubah|ganti|tambah)\s+/, "");
-  // Buang kata penghubung
   t = t.replace(/^(saya\s+suka|aku\s+suka|saya\s+|aku\s+)/, "");
   t = t.replace(/\s+dari\s+\w+$/, "");
   t = t.replace(/\s+di\s+\w+$/, "");
   t = t.replace(/\s+ke\s+\w+$/, "");
-  // Ambil kata terakhir yang penting, kalau masih panjang ambil 2 kata terakhir
   t = t.replace(/[.,!?]+/g, " ").replace(/\s+/g, " ").trim();
   if (!t) return "";
   const kata = t.split(" ");
-  // Kalau "saya suka kopi" -> ambil "kopi", kalau "kopi" -> "kopi"
   if (kata.length > 2) return kata.slice(-2).join(" ").trim();
   if (kata.length === 2) {
-    // "suka kopi" -> "kopi", "kopi panas" -> "kopi panas"
     if (kata[0] === "suka" || kata[0] === "hobi") return kata[1];
     return t;
   }
   return t;
 }
 
-// Cari laci paling mirip pake Embedding, bukan if
 export async function cariLaciPalingMirip(teks, vec) {
-  if (!vec) return { laci: "catatan_mentah", skor: 0 };
-  let terbaik = { laci: "catatan_mentah", skor: 0 };
+  if (!vec) return { laci: "pengetahuan", skor: 0 };
+  let terbaik = { laci: "pengetahuan", skor: 0 };
   const semuaLaci = await DB.ambilSemuaLaci();
   for (let l of semuaLaci) {
     if (!l.vec) continue;
     const s = DB.cosine(vec, l.vec);
-    // DIPERBAIKI: Manajer simpan topik, bukan cuma laci. Baca dua-duanya.
-    const namaLaci = l.topik || l.laci || "catatan_mentah";
+    const namaLaci = normalisasiLaci(l.topik || l.laci || "pengetahuan");
     if (s > terbaik.skor) terbaik = { laci: namaLaci, skor: s };
   }
-  // Contoh laci - buat patokan kalau lemari masih kosong
-  const contohLaci = { nama: "nama saya budi", suka: "saya suka kopi", hobi: "hobi saya mancing", kota: "saya tinggal di johor", pekerjaan: "kerja saya programmer", perasaan: "saya sedang sedih" };
+  // Profil juga dicek, supaya identitas + orang ketemu
+  try {
+    if (DB.ambilSemuaProfil) {
+      const semuaProfil = await DB.ambilSemuaProfil();
+      for (let p of semuaProfil || []) {
+        if (!p.vec) continue;
+        const s = DB.cosine(vec, p.vec);
+        const namaLaci = normalisasiLaci(p.topik || p.laci || "identitas");
+        if (s > terbaik.skor) terbaik = { laci: namaLaci, skor: s };
+      }
+    }
+  } catch (e) {}
+  // Contoh laci 6 + 2 profil - patokan kalau lemari masih kosong
+  const contohLaci = {
+    identitas: "nama saya budi saya tinggal di johor kerja saya programmer",
+    orang: "ibu saya namanya siti kawan saya namanya ali bos saya namanya sarah",
+    preferensi: "saya suka kopi saya tidak suka pedas hobi saya mancing jawab singkat saja",
+    hubungan: "sarah itu bos saya ali itu kawan saya siti itu ibu saya",
+    peristiwa: "kemarin saya sedih kemarin saya rapat besok saya ketemu ali",
+    pengetahuan: "harga kopi naik kabel usb itu di laci meja",
+    instruksi: "kalau catat jadwal selalu tanya jam kalau jawab jangan dipotong jangan ngarang",
+    koreksi: "bukan kopi tapi teh tadi salah jangan ulangi lagi yang benar itu teh"
+  };
   for (let k of Object.keys(contohLaci)) {
     const v = await DB.vecDari(contohLaci[k]);
     const s = DB.cosine(vec, v);
     if (s > terbaik.skor) terbaik = { laci: k, skor: s };
   }
-  if (terbaik.skor < 0.6) return { laci: "catatan_mentah", skor: terbaik.skor };
+  if (terbaik.skor < 0.6) return { laci: "pengetahuan", skor: terbaik.skor };
   return terbaik;
 }
 
-// Simpan ingatan baru - contoh: "aku suka kopi" -> laci "suka"
 export async function bedahPerintah(teks, vec) {
   const bersih = bersihNilai(teks);
   if (!bersih || bersih.length < 3) return null;
   const { laci } = await cariLaciPalingMirip(teks, vec);
-  let lama = await DB.ambilCatatan(laci);
-  if (!Array.isArray(lama)) lama = [];
-  // Laci yang cuma 1 isi: nama, kota, pekerjaan, perasaan - timpa aja, jangan numpuk
-  if (laci === "nama" || laci === "kota" || laci === "pekerjaan" || laci === "perasaan") {
-    await DB.simpanLaci(laci, [bersih]);
-    return "Siap Bos, sudah disimpan di " + laci + ".";
+  const laciBaru = normalisasiLaci(laci);
+  // DIPERBAIKI v7: identitas + orang -> kotak profil, bukan lemari
+  if (DAFTAR_PROFIL.includes(laciBaru)) {
+    let lama = [];
+    try {
+      if (DB.ambilProfil) lama = await DB.ambilProfil(laciBaru);
+      else lama = await DB.ambilCatatan(laciBaru);
+    } catch (e) { lama = []; }
+    if (!Array.isArray(lama)) lama = [];
+    if (lama.some(x => samaNilai(x, bersih))) return null;
+    lama.push(bersih);
+    // identitas maks 1 saja, sekarang saja, 20 token. orang maks 20.
+    if (laciBaru === "identitas" && lama.length > 1) lama = lama.slice(-1);
+    if (laciBaru === "orang" && lama.length > 20) lama = lama.slice(-20);
+    if (DB.simpanProfil) await DB.simpanProfil(laciBaru, lama);
+    else await DB.simpanLaci(laciBaru, lama);
+    return "Siap Bos, sudah disimpan di " + laciBaru + ".";
   }
-  // Laci yang banyak isi: suka, hobi, catatan_mentah - tambah kalau belum ada
-  // DIPERBAIKI: simpan bersih, bukan teks mentah, supaya Embedding tidak kotor
+  let lama = await DB.ambilCatatan(laciBaru);
+  if (!Array.isArray(lama)) lama = [];
   if (!lama.some(x => samaNilai(x, bersih))) {
     lama.push(bersih);
-    if (laci === "catatan_mentah" && lama.length > 20) lama = lama.slice(-20);
-    await DB.simpanLaci(laci, lama);
+    if (laciBaru === "pengetahuan" && lama.length > 20) lama = lama.slice(-20);
+    if (laciBaru === "hubungan" && lama.length > 20) lama = lama.slice(-20);
+    await DB.simpanLaci(laciBaru, lama);
     return "Siap Bos, sudah disimpan.";
   }
   return null;
 }
 
-// Perintah ubah / hapus / lupakan - contoh: "lupakan kopi", "hapus kopi dari suka"
 export async function perintahLemari(teks, vec) {
   const t = teks.toLowerCase();
   const adaUbah = t.includes("ubah") || t.includes("ganti");
@@ -101,43 +149,75 @@ export async function perintahLemari(teks, vec) {
   const target = ambilTarget(teks);
   const targetBersih = DB.teksBersih ? DB.teksBersih(target) : target.toLowerCase().trim();
   const { laci } = await cariLaciPalingMirip(teks, vec);
-  let lama = await DB.ambilCatatan(laci);
+  const laciBaru = normalisasiLaci(laci);
+
+  // Helper simpan / ambil, bedakan profil vs lemari
+  const ambilIsi = async (l) => {
+    if (DAFTAR_PROFIL.includes(l)) {
+      if (DB.ambilProfil) return await DB.ambilProfil(l);
+      return await DB.ambilCatatan(l);
+    }
+    return await DB.ambilCatatan(l);
+  };
+  const simpanIsi = async (l, isi) => {
+    if (DAFTAR_PROFIL.includes(l)) {
+      if (DB.simpanProfil) return await DB.simpanProfil(l, isi);
+      return await DB.simpanLaci(l, isi);
+    }
+    return await DB.simpanLaci(l, isi);
+  };
+
+  let lama = await ambilIsi(laciBaru);
   if (!Array.isArray(lama)) lama = [];
 
   if (adaLupakan) {
-    // DIPERBAIKI: hapus pakai target "kopi", bukan bandingkan kalimat utuh "lupakan kopi"
     if (!targetBersih) return "Siap Bos, mau lupakan apa Bos?";
-    for (let l of DAFTAR_LACI) {
-      let isi = await DB.ambilCatatan(l);
+    for (let l of [...DAFTAR_LACI, ...DAFTAR_PROFIL]) {
+      let isi = await ambilIsi(l);
       if (!Array.isArray(isi)) continue;
       isi = isi.filter(x => {
         const xb = DB.teksBersih ? DB.teksBersih(x) : String(x).toLowerCase();
         return !xb.includes(targetBersih) && !targetBersih.includes(xb);
       });
-      await DB.simpanLaci(l, isi);
+      await simpanIsi(l, isi);
+    }
+    // Hapus juga di laci lama, supaya tidak ada sisa
+    for (let lLama of Object.keys(PETA_LAMA_KE_BARU)) {
+      let isiLama = await DB.ambilCatatan(lLama);
+      if (Array.isArray(isiLama) && isiLama.length) {
+        isiLama = isiLama.filter(x => {
+          const xb = DB.teksBersih ? DB.teksBersih(x) : String(x).toLowerCase();
+          return !xb.includes(targetBersih);
+        });
+        await DB.simpanLaci(lLama, isiLama);
+      }
     }
     return "Siap Bos, sudah dilupakan.";
   }
   if (adaHapus) {
-    // DIPERBAIKI: sama, hapus pakai target, bukan kalimat utuh
     if (!targetBersih) return "Siap Bos, mau hapus apa Bos?";
     lama = lama.filter(x => {
       const xb = DB.teksBersih ? DB.teksBersih(x) : String(x).toLowerCase();
       return !xb.includes(targetBersih);
     });
-    await DB.simpanLaci(laci, lama);
-    return "Siap Bos, sudah dihapus dari " + laci + ".";
+    await simpanIsi(laciBaru, lama);
+    return "Siap Bos, sudah dihapus dari " + laciBaru + ".";
   }
   if (adaTambah) {
     const baru = bersihNilai(teks);
     if (baru && !lama.some(x => samaNilai(x, baru))) lama.push(baru);
-    await DB.simpanLaci(laci, lama);
-    return "Siap Bos, sudah ditambah ke " + laci + ".";
+    await simpanIsi(laciBaru, lama);
+    return "Siap Bos, sudah ditambah ke " + laciBaru + ".";
   }
   if (adaUbah) {
-    if (lama.length) lama[0] = bersihNilai(teks);
-    await DB.simpanLaci(laci, lama);
-    return "Siap Bos, sudah diubah di " + laci + ".";
+    // Untuk profil identitas, ubah = timpa jadi 1 saja, sekarang saja, 20 token
+    if (laciBaru === "identitas") {
+      await simpanIsi(laciBaru, [bersihNilai(teks)]);
+    } else {
+      if (lama.length) lama[0] = bersihNilai(teks);
+      await simpanIsi(laciBaru, lama);
+    }
+    return "Siap Bos, sudah diubah di " + laciBaru + ".";
   }
   return null;
 }
