@@ -1,10 +1,11 @@
-// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN
-// Telinga -> Otak Kecil -> Otak Kecil manggil siapa
+// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN - VIA ROUTER.JS
+// Telinga -> Otak Depan -> Router -> Otak Kecil -> Otak Kecil manggil siapa
 // Anak buah: Sapaan, Syaraf, Ingatan, Kalender, DB Mesin
 // Mesin: 1 EMBEDDER + 1 RERANKER Indonesia + 1 QWEN
 // BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
 // Konteks 350 = Prompt 40 + Lemari 80 + Ringkasan 130 + Profil 30 + Tugas 30 + Graph 30 + Tanya Bos 10? -> total dikunci 350 di kode
 // Decay 0 token, lemari 6 laci, jadwal + vektor_cache 0 token, vektor_cache sudah dihapus di db-mesin v8
+// CATATAN ROUTER: File ini TIDAK pasang window.MAVIX sendiri, yang pasang router.js
 
 import * as DB from './db-mesin.js';
 import { otakSapaan } from './sapaan.js';
@@ -114,6 +115,7 @@ export async function otakKecil(teksAsli) {
 }
 
 // Titip simpan jawaban Groq, biar otak depan tidak pegang DB langsung
+// Dipanggil lewat router.js: window.MAVIX.router.simpanJawabanGroq
 // Isinya sama dengan simpanChat, kotaknya sama obrolan
 export async function simpanJawabanGroq(teks) {
   if (!teks) return false;
