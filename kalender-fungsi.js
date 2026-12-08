@@ -1,6 +1,8 @@
-// kalender-fungsi.js - Cuma pecah tanggal + jam, gak ada DB
+// kalender-fungsi.js - Cuma pecah tanggal + jam, gak ada DB - v7
 // DB-nya pake db-mesin.js, lewat Otak Kecil
 // PATOKAN: otak-kecil.js Manajer - panggil perintahKalender(teks, vec), return string / null
+// PISAH v7: jadwal = ada waktu pasti, tugas = ada status selesai / belum
+// BUDGET 300: jadwal + tugas 0 token ke Qwen, cuma dibaca Manajer 20 token saja
 
 import * as DB from './db-mesin.js';
 
@@ -85,7 +87,6 @@ function pecahJamDariTeks(t){
   return null;
 }
 
-// BARU: ambil kata kegiatan dari perintah hapus, contoh "hapus jadwal makan besok jam 3" -> "makan"
 function ambilKegiatanHapus(t){
   let s = " " + t.toLowerCase() + " ";
   s = s.replace(/\b(hapus|batal|batalkan|jadwal|catat|tambah|buatkan|jadwalkan|ingatkan|ingetin|ingetkan|bikin|masukin|tulis|aku|saya|gue|tolong|coba|mavix|bos)\b/g, " ");
@@ -103,7 +104,6 @@ function pecahSatuJadwal(potongan){
   if (!pTgl) return null;
   s = s.replace(pTgl.teksAsli, " ");
   let pJam = pecahJamDariTeks(s);
-  // DIPERBAIKI: boleh tanpa jam, jamnya jadi 00:00, supaya tidak dilempar ke Qwen
   if (!pJam) pJam = { jam: "00", menit: "00", teksAsli: "" };
   else s = s.replace(pJam.teksAsli, " ");
   let kegiatan = s.replace(/\b(dan|terus|lalu|sama|catat|tambah|buatkan|jadwalkan|ingatkan|ingetin|ingetkan|jadwal|bikin|masukin|tulis|aku|saya|gue)\b/g, " ").replace(/\s+/g," ").trim();
@@ -111,21 +111,75 @@ function pecahSatuJadwal(potongan){
   return { perintah:"catat", tanggal: pTgl.tanggal, bulan: pTgl.bulan, tahun: pTgl.tahun, jam: pJam.jam, menit: pJam.menit, kegiatan };
 }
 
-// Ini yang dipanggil Otak Kecil
+// BARU v7: ambil kegiatan tugas, contoh "ingatkan bayar listrik" -> "bayar listrik"
+function ambilKegiatanTugas(t){
+  let s = " " + t.toLowerCase() + " ";
+  s = s.replace(/\b(tolong|coba|mavix|bos|ingatkan|ingetin|ingetkan|catat|tambah|buatkan|jadwalkan|jadwal|bikin|masukin|tulis|aku|saya|gue|sudah|udah)\b/g, " ");
+  const pTgl = pecahTanggalDariTeks(s);
+  if (pTgl) s = s.replace(pTgl.teksAsli, " ");
+  const pJam = pecahJamDariTeks(s);
+  if (pJam) s = s.replace(pJam.teksAsli, " ");
+  s = s.replace(/\s+/g, " ").trim();
+  return s;
+}
+
+// BARU v7: cek apakah ini tugas atau jadwal
+function cekTipeTugasJadwal(t){
+  const adaJam = pecahJamDariTeks(t) !== null;
+  const adaTanggal = pecahTanggalDariTeks(t) !== null;
+  const adaKataTugas = t.includes("bayar") || t.includes("beli") || t.includes("kerjakan") || t.includes("kerjain") || t.includes("kirim") || t.includes("telpon") || t.includes("telepon");
+  // Aturan keras v7:
+  // Ada jam / tanggal -> jadwal
+  // Ada kata tugas tapi tidak ada jam / tanggal -> tugas
+  // Ada 2-2nya -> 2-2nya
+  if (adaJam || adaTanggal) {
+    if (adaKataTugas) return "keduanya";
+    return "jadwal";
+  }
+  if (adaKataTugas) return "tugas";
+  return "jadwal";
+}
+
 export async function perintahKalender(teksAsli, vec) {
   const t = teksAsli.toLowerCase();
-  
-  // HAPUS - cari jadwal yang mirip, hapus
-  // DIPERBAIKI: cari pakai kegiatan + tanggal, bukan vec kalimat utuh yang ada kata "hapus"
+
+  // HAPUS TUGAS - "sudah bayar listrik", "hapus tugas bayar listrik"
+  if (t.includes("sudah") || t.includes("udah") || t.includes("selesai")) {
+    const target = ambilKegiatanTugas(t);
+    let hapusTugas = 0;
+    let hapusJadwal = 0;
+    try {
+      if (DB.ambilSemuaTugas) {
+        const semuaTugas = await DB.ambilSemuaTugas();
+        for (let tg of semuaTugas) {
+          const keg = String(tg.kegiatan || "").toLowerCase();
+          if (target && target.length >= 2 && (keg.includes(target) || target.includes(keg))) {
+            await DB.hapusTugas(tg.id); hapusTugas++;
+          }
+        }
+      }
+    } catch (e) {}
+    // Hapus juga di jadwal, supaya tidak duplikat, tidak diingatkan lagi
+    try {
+      const semuaJadwal = await DB.ambilSemuaJadwal();
+      for (let j of semuaJadwal) {
+        const kegJ = String(j.kegiatan || "").toLowerCase();
+        if (target && target.length >= 2 && (kegJ.includes(target) || target.includes(kegJ))) {
+          await DB.hapusJadwal(j.id); hapusJadwal++;
+        }
+      }
+    } catch (e) {}
+    if (hapusTugas || hapusJadwal) return "Siap Bos, sudah selesai, tidak diingatkan lagi.";
+  }
+
+  // HAPUS JADWAL / TUGAS
   if (t.includes("hapus") || t.includes("batal")) {
     const semua = await DB.ambilSemuaJadwal();
-    if (!semua.length) return "Tidak ketemu jadwalnya Bos.";
     const targetKegiatan = ambilKegiatanHapus(t);
     const targetTgl = pecahTanggalDariTeks(t);
     let hapusCount = 0;
     for (let j of semua) {
       const kegJ = String(j.kegiatan || "").toLowerCase();
-      // Kalau ada kegiatan, harus cocok. Kalau tidak ada kegiatan, hapus yang tanggalnya sama saja.
       let cocokKegiatan = true;
       if (targetKegiatan && targetKegiatan.length >= 2) {
         cocokKegiatan = kegJ.includes(targetKegiatan) || targetKegiatan.includes(kegJ) || (vec && j.vec && DB.cosine(vec, j.vec) > 0.85);
@@ -136,12 +190,36 @@ export async function perintahKalender(teksAsli, vec) {
       }
       if (cocokKegiatan && cocokTanggal) { await DB.hapusJadwal(j.id); hapusCount++; }
     }
-    if (hapusCount) return "Siap Bos, " + hapusCount + " jadwal sudah dihapus.";
+    // Hapus juga di tugas, supaya tidak duplikat
+    try {
+      if (DB.ambilSemuaTugas) {
+        const semuaTugas = await DB.ambilSemuaTugas();
+        for (let tg of semuaTugas) {
+          const keg = String(tg.kegiatan || "").toLowerCase();
+          if (targetKegiatan && targetKegiatan.length >= 2 && (keg.includes(targetKegiatan) || targetKegiatan.includes(keg))) {
+            await DB.hapusTugas(tg.id); hapusCount++;
+          }
+        }
+      }
+    } catch (e) {}
+    if (hapusCount) return "Siap Bos, " + hapusCount + " jadwal / tugas sudah dihapus.";
     return "Tidak ketemu jadwalnya Bos.";
   }
 
-  // TANYA - "ada jadwal apa besok?"
-  // DIPERBAIKI: filter tanggal dulu, bukan ambil 3 pertama
+  // TANYA TUGAS - "ada tugas apa?"
+  if (t.includes("ada tugas") || t.includes("tugas apa") || t.includes("apa tugas")) {
+    try {
+      if (DB.ambilSemuaTugas) {
+        const semuaTugas = await DB.ambilSemuaTugas();
+        if (!semuaTugas.length) return "Gak ada tugas Bos.";
+        const list = semuaTugas.slice(0, 3).map(tg => tg.kegiatan + " (" + (tg.status || "belum") + ")").join(", ");
+        return "Ada Bos: " + list;
+      }
+    } catch (e) {}
+    return "Gak ada tugas Bos.";
+  }
+
+  // TANYA JADWAL - "ada jadwal apa besok?"
   if (t.includes("ada jadwal") || t.includes("jadwal apa") || t.includes("apa jadwal")) {
     const semua = await DB.ambilSemuaJadwal();
     if (!semua.length) return "Gak ada jadwal Bos.";
@@ -155,7 +233,22 @@ export async function perintahKalender(teksAsli, vec) {
     return "Ada Bos: " + list;
   }
 
-  // CATAT - pecah jadi 1 atau banyak jadwal
+  // CATAT - pisah jadwal / tugas v7
+  const tipe = cekTipeTugasJadwal(t);
+  // Kalau tugas saja, tidak perlu tanggal, simpan ke kotak tugas
+  if (tipe === "tugas") {
+    const kegiatan = ambilKegiatanTugas(t);
+    if (kegiatan && kegiatan.length >= 2) {
+      try {
+        if (DB.simpanTugas) {
+          await DB.simpanTugas({ kegiatan, status: "belum" });
+          return "Siap Bos, tugas sudah dicatat: " + kegiatan + ".";
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+  // Kalau jadwal atau keduanya
   let potonganList = [t];
   let pecahKasat = t.split(/,| dan | terus | lalu | sama /);
   if (pecahKasat.length > 1) {
@@ -167,6 +260,25 @@ export async function perintahKalender(teksAsli, vec) {
     let satu = pecahSatuJadwal(pot);
     if (satu) { await DB.simpanJadwal(satu); hasil.push(satu); }
   }
-  if (hasil.length) return "Siap Bos, sudah dicatat " + hasil.length + " jadwal.";
+  if (hasil.length) {
+    // Kalau keduanya, simpan juga ke tugas, supaya tidak hilang
+    if (tipe === "keduanya") {
+      try {
+        if (DB.simpanTugas) {
+          for (let h of hasil) await DB.simpanTugas({ kegiatan: h.kegiatan, status: "belum" });
+        }
+      } catch (e) {}
+      return "Siap Bos, sudah dicatat " + hasil.length + " jadwal + tugas.";
+    }
+    return "Siap Bos, sudah dicatat " + hasil.length + " jadwal.";
+  }
+  // Kalau gagal pecah jadwal tapi ada kata tugas, coba simpan tugas
+  if (tipe === "keduanya") {
+    const kegiatan = ambilKegiatanTugas(t);
+    if (kegiatan && kegiatan.length >= 2 && DB.simpanTugas) {
+      await DB.simpanTugas({ kegiatan, status: "belum" });
+      return "Siap Bos, tugas sudah dicatat: " + kegiatan + ".";
+    }
+  }
   return null;
 }
