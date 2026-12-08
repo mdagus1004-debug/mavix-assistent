@@ -1,5 +1,6 @@
 // kalender-fungsi.js - Cuma pecah tanggal + jam, gak ada DB
 // DB-nya pake db-mesin.js, lewat Otak Kecil
+// PATOKAN: otak-kecil.js Manajer - panggil perintahKalender(teks, vec), return string / null
 
 import * as DB from './db-mesin.js';
 
@@ -84,14 +85,27 @@ function pecahJamDariTeks(t){
   return null;
 }
 
+// BARU: ambil kata kegiatan dari perintah hapus, contoh "hapus jadwal makan besok jam 3" -> "makan"
+function ambilKegiatanHapus(t){
+  let s = " " + t.toLowerCase() + " ";
+  s = s.replace(/\b(hapus|batal|batalkan|jadwal|catat|tambah|buatkan|jadwalkan|ingatkan|ingetin|ingetkan|bikin|masukin|tulis|aku|saya|gue|tolong|coba|mavix|bos)\b/g, " ");
+  const pTgl = pecahTanggalDariTeks(s);
+  if (pTgl) s = s.replace(pTgl.teksAsli, " ");
+  const pJam = pecahJamDariTeks(s);
+  if (pJam) s = s.replace(pJam.teksAsli, " ");
+  s = s.replace(/\s+/g, " ").trim();
+  return s;
+}
+
 function pecahSatuJadwal(potongan){
   let s = " " + potongan.toLowerCase() + " ";
   let pTgl = pecahTanggalDariTeks(s);
   if (!pTgl) return null;
   s = s.replace(pTgl.teksAsli, " ");
   let pJam = pecahJamDariTeks(s);
-  if (!pJam) return null;
-  s = s.replace(pJam.teksAsli, " ");
+  // DIPERBAIKI: boleh tanpa jam, jamnya jadi 00:00, supaya tidak dilempar ke Qwen
+  if (!pJam) pJam = { jam: "00", menit: "00", teksAsli: "" };
+  else s = s.replace(pJam.teksAsli, " ");
   let kegiatan = s.replace(/\b(dan|terus|lalu|sama|catat|tambah|buatkan|jadwalkan|ingatkan|ingetin|ingetkan|jadwal|bikin|masukin|tulis|aku|saya|gue)\b/g, " ").replace(/\s+/g," ").trim();
   if (!kegiatan || kegiatan.length < 2) return null;
   return { perintah:"catat", tanggal: pTgl.tanggal, bulan: pTgl.bulan, tahun: pTgl.tahun, jam: pJam.jam, menit: pJam.menit, kegiatan };
@@ -102,23 +116,42 @@ export async function perintahKalender(teksAsli, vec) {
   const t = teksAsli.toLowerCase();
   
   // HAPUS - cari jadwal yang mirip, hapus
+  // DIPERBAIKI: cari pakai kegiatan + tanggal, bukan vec kalimat utuh yang ada kata "hapus"
   if (t.includes("hapus") || t.includes("batal")) {
     const semua = await DB.ambilSemuaJadwal();
+    if (!semua.length) return "Tidak ketemu jadwalnya Bos.";
+    const targetKegiatan = ambilKegiatanHapus(t);
+    const targetTgl = pecahTanggalDariTeks(t);
     let hapusCount = 0;
     for (let j of semua) {
-      if (!j.vec || !vec) continue;
-      const s = DB.cosine(vec, j.vec);
-      if (s > 0.7) { await DB.hapusJadwal(j.id); hapusCount++; }
+      const kegJ = String(j.kegiatan || "").toLowerCase();
+      // Kalau ada kegiatan, harus cocok. Kalau tidak ada kegiatan, hapus yang tanggalnya sama saja.
+      let cocokKegiatan = true;
+      if (targetKegiatan && targetKegiatan.length >= 2) {
+        cocokKegiatan = kegJ.includes(targetKegiatan) || targetKegiatan.includes(kegJ) || (vec && j.vec && DB.cosine(vec, j.vec) > 0.85);
+      }
+      let cocokTanggal = true;
+      if (targetTgl) {
+        cocokTanggal = (Number(j.tanggal) === targetTgl.tanggal && Number(j.bulan) === targetTgl.bulan && Number(j.tahun) === targetTgl.tahun);
+      }
+      if (cocokKegiatan && cocokTanggal) { await DB.hapusJadwal(j.id); hapusCount++; }
     }
     if (hapusCount) return "Siap Bos, " + hapusCount + " jadwal sudah dihapus.";
     return "Tidak ketemu jadwalnya Bos.";
   }
 
   // TANYA - "ada jadwal apa besok?"
+  // DIPERBAIKI: filter tanggal dulu, bukan ambil 3 pertama
   if (t.includes("ada jadwal") || t.includes("jadwal apa") || t.includes("apa jadwal")) {
     const semua = await DB.ambilSemuaJadwal();
     if (!semua.length) return "Gak ada jadwal Bos.";
-    const list = semua.slice(0, 3).map(j => j.kegiatan + " tanggal " + j.tanggal + " jam " + j.jam + ":" + j.menit).join(", ");
+    const targetTgl = pecahTanggalDariTeks(t);
+    let listJadwal = semua;
+    if (targetTgl) {
+      listJadwal = semua.filter(j => Number(j.tanggal) === targetTgl.tanggal && Number(j.bulan) === targetTgl.bulan && Number(j.tahun) === targetTgl.tahun);
+    }
+    if (!listJadwal.length) return "Gak ada jadwal Bos.";
+    const list = listJadwal.slice(0, 3).map(j => j.kegiatan + " tanggal " + j.tanggal + " jam " + j.jam + ":" + j.menit).join(", ");
     return "Ada Bos: " + list;
   }
 
