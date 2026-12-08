@@ -1,6 +1,7 @@
 // sapaan.js - ANAK BUAH OTAK KECIL
 // Dipanggil Otak Kecil aja, bukan di depan
 // Cuma return, tidak boleh bicara sendiri
+// EMBEDDING di db-mesin.js, RERANK di Manajer, BUKAN di sini
 
 let lastTeks = "";
 let lastWaktu = 0;
@@ -56,13 +57,27 @@ const daftarKabar = [
   "lagi apa", "lagi ngapain", "kamu di mana", "kamu dimana"
 ];
 
+// DIPERBAIKI: urut dari yang paling panjang dulu, supaya "halo mavix" tidak kepotong jadi "halo"
 function ambilSisa(t, daftar) {
   let sisa = t.trim();
-  for (const s of daftar) {
+  const urut = [...daftar].sort((a, b) => b.length - a.length);
+  for (const s of urut) {
     if (sisa.startsWith(s)) {
       sisa = sisa.slice(s.length).trim().replace(/^[\s,.\-]+/, "").trim();
       if (sisa === "" || sisa === "mavix" || sisa === "bos" || sisa === "mavix bos") return "";
       return sisa;
+    }
+  }
+  return "";
+}
+
+// BARU: ambil sisa kalau kata kunci di tengah, untuk capek / dadah / makasih
+function ambilSisaTengah(t, kataKunci) {
+  for (const k of kataKunci) {
+    const idx = t.indexOf(k);
+    if (idx >= 0) {
+      const sisa = t.slice(idx + k.length).trim().replace(/^[\s,.\-]+/, "").trim();
+      if (sisa && sisa !== "mavix" && sisa !== "bos" && sisa !== "mavix bos") return sisa;
     }
   }
   return "";
@@ -96,12 +111,13 @@ export function otakSapaan(teksAsli) {
   }
 
   const pertama = tAsli.split(/\s+/)[0] || "";
-  if (pertama === "halo" || pertama === "hai" || pertama === "hei" || pertama === "woi" || pertama === "hi" || pertama === "hello" || pertama === "yo" || pertama === "oi" || pertama === "bro" || pertama === "cuy" || pertama === "eh" || tAsli === "mavix" || tAsli === "halo mavix" || tAsli === "hai mavix") {
+  if (pertama === "halo" || pertama === "hai" || pertama === "hei" || pertama === "woi" || pertama === "hi" || pertama === "hello" || pertama === "yo" || pertama === "oi" || pertama === "bro" || pertama === "cuy" || pertama === "eh" || pertama === "tes" || pertama === "cek" || tAsli === "mavix" || tAsli === "halo mavix" || tAsli === "hai mavix") {
     const haloLagi = (tAsli === lastTeks && (sekarang - lastWaktu) < 30000);
     lastTeks = tAsli; lastWaktu = sekarang;
     const sisa = ambilSisa(tAsli, daftarPembuka);
     let jawab = "";
     if (haloLagi) jawab = acak(["Halo lagi Bos, tadi sudah halo loh hehe", "Halo lagi Bos, aku masih di sini kok", "Iya Bos, aku dengerin kok"]);
+    else if (pertama === "tes" || pertama === "cek") jawab = acak(["Tes oke Bos, aku dengerin", "Cek oke Bos, ada apa Bos?", "Siap Bos, tesnya masuk"]);
     else jawab = acak(["Halo Bos, ada apa Bos?", "Halo Bos, mau dibantu apa?", "Halo Bos, kangen ya hehe", "Halo Bos, aku di sini"]);
     return { teks: jawab, sisaPerintah: sisa, isSapaan: true };
   }
@@ -129,20 +145,23 @@ export function otakSapaan(teksAsli) {
 
   if (t.includes("capek") || t.includes("lelah") || t.includes("sedih") || t.includes("galau") || t.includes("pusing") || t.includes("bete") || t.includes("stress")) {
     lastTeks = tAsli; lastWaktu = sekarang;
+    const sisa = ambilSisaTengah(tAsli, ["capek", "lelah", "sedih", "galau", "pusing", "bete", "stress"]);
     const jawab = acak(["Capek ya Bos? Sini cerita aja Bos, aku dengerin", "Waduh Bos capek ya, istirahat dulu Bos", "Sini Bos, cerita aja, aku temenin"]);
-    return { teks: jawab, sisaPerintah: "", isSapaan: true };
+    return { teks: jawab, sisaPerintah: sisa, isSapaan: true };
   }
 
   if (t.includes("dadah") || t.includes("bye") || t.includes("sampaijumpa") || t.includes("selamattinggal") || t.includes("pamitan")) {
     lastTeks = tAsli; lastWaktu = sekarang;
+    const sisa = ambilSisaTengah(tAsli, ["dadah", "bye", "sampai jumpa", "selamat tinggal", "pamitan"]);
     const jawab = acak(["Dadah Bos, hati-hati ya", "Dadah Bos, jangan lupa istirahat ya", "Sampai jumpa lagi Bos"]);
-    return { teks: jawab, sisaPerintah: "", isSapaan: true };
+    return { teks: jawab, sisaPerintah: sisa, isSapaan: true };
   }
 
   if (t.includes("makasih") || t.includes("terimakasih") || t.includes("thank")) {
     lastTeks = tAsli; lastWaktu = sekarang;
+    const sisa = ambilSisaTengah(tAsli, ["makasih", "terimakasih", "thank"]);
     const jawab = acak(["Sama-sama Bos", "Sama-sama Bos, senang bisa bantu", "Siap Bos, santai aja"]);
-    return { teks: jawab, sisaPerintah: "", isSapaan: true };
+    return { teks: jawab, sisaPerintah: sisa, isSapaan: true };
   }
 
   return null;
