@@ -1,4 +1,4 @@
-// syaraf.js - ANAK BUAH OT AK KECIL - 20 PENJAGA
+// syaraf.js - ANAK BUAH OTAK KECIL - 20 PENJAGA
 // Dipanggil Otak Kecil aja
 // Offline 100%, no Fakta, no Live, no Groq
 // Gak ada DB sendiri, DB-nya pake db-mesin.js lewat Otak Kecil
@@ -99,12 +99,12 @@ export function potongUntukRingkasan(teksPanjang) {
   return potong;
 }
 
-// === 13. KASIH ALASAN 1 KALIMAT ===
+// === 13. KASIH ALASAN 1 KALIMAT - DIPERBAIKI: JADI MAKS 3 KALIMAT BIAR INFO UTUH ===
 export function potongAlasan(jawaban) {
   if (!jawaban) return jawaban;
   const kalimat = jawaban.split('.').filter(s => s.trim().length > 0);
-  if (kalimat.length <= 1) return jawaban;
-  return kalimat[0].trim() + '.';
+  if (kalimat.length <= 3) return jawaban;
+  return kalimat.slice(0, 3).map(s => s.trim()).join('. ') + '.';
 }
 
 // === 14. PECAH CHECKLIST ===
@@ -132,9 +132,9 @@ export function potongMax3(daftar) {
   return daftar.slice(0, 3);
 }
 
-// === 18. PRIVASI DI HP AJA ===
+// === 18. PRIVASI DI HP AJA - DIPERBAIKI: DITAMBAH RAHASIA + KATA SANDI ===
 export function cekPrivasi(data) {
-  const sensitif = ['password', 'pin', 'ktp', 'rekening'];
+  const sensitif = ['password', 'kata sandi', 'pin', 'ktp', 'rekening', 'rahasia'];
   const teks = JSON.stringify(data).toLowerCase();
   for (const k of sensitif) {
     if (teks.includes(k)) return { boleh: false, alasan: 'sensitif' };
