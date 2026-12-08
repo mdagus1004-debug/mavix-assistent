@@ -1,7 +1,8 @@
-// otak-depan.js - FINAL SESUAI DISKUSI
-// Catatan: 1. Otak depan TIDAK simpanChat, hanya otak kecil yang simpan
+// otak-depan.js - FINAL VIA ROUTER.JS
+// Catatan: 1. Otak depan TIDAK simpanChat, hanya otak kecil yang simpan via router
 // 2. Otak depan hanya ke Groq kalau otak kecil tidak bisa jawab, max 100/hari
 // 3. Bawa ke Groq: 6 obrolan + 2 ringkasan (ngobrol + fakta penting) ~2000 token/tanya
+// 4. Semua ke otak kecil HARUS lewat window.MAVIX.router, jangan panggil langsung
 
 window.MAVIX = window.MAVIX || {};
 window.MAVIX.sedangProses = false;
@@ -167,7 +168,7 @@ async function tanyaKeMAVIX(teksBos) {
     if (typeof bicara === 'function') await bicara(teksSuara);
   };
   try {
-    // DIHAPUS: simpanChat(teks, "user") - biar otak kecil saja yang simpan
+    // DIHAPUS: simpanChat(teks, "user") - biar otak kecil saja yang simpan via router
     if (!masihTerbaru()) return "";
 
     const maksud = await cariMaksudDepan(teks);
@@ -216,10 +217,11 @@ async function tanyaKeMAVIX(teksBos) {
     }
 
     if (!masihTerbaru()) return "";
-    if (typeof otakKecil === 'function') {
+    // VIA ROUTER: otak depan -> router -> otak kecil
+    if (typeof window.MAVIX.router?.otakKecil === 'function') {
       window.MAVIX.bicaraOlehDepan = true;
       let jawabKecil = null;
-      try { jawabKecil = await otakKecil(teks, ambilGabunganBuatOtakKecil); } finally { window.MAVIX.bicaraOlehDepan = false; }
+      try { jawabKecil = await window.MAVIX.router.otakKecil(teks, ambilGabunganBuatOtakKecil); } finally { window.MAVIX.bicaraOlehDepan = false; }
       if (!masihTerbaru()) return "";
       if (jawabKecil && !jawabKecil.tanyaBalik) {
         const teksJawab = typeof jawabKecil === 'string' ? jawabKecil : jawabKecil.teks;
@@ -255,7 +257,12 @@ async function tanyaKeMAVIX(teksBos) {
       if (!jawaban) throw new Error("Jawaban kosong");
       try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
       try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
-      // DIHAPUS: simpanChat(jawaban, "mavix")
+      // VIA ROUTER: otak depan -> router -> otak kecil -> simpan jawaban Groq
+      try {
+        if (typeof window.MAVIX.router?.simpanJawabanGroq === 'function') {
+          await window.MAVIX.router.simpanJawabanGroq(jawaban);
+        }
+      } catch(e) {}
       await bicaraSekali(jawaban);
       return jawaban;
     } finally {
