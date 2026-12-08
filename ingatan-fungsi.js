@@ -1,16 +1,16 @@
-// ingatan-fungsi.js - Cuma bedah ingatan, gak ada DB - v7
+// ingatan-fungsi.js - Cuma bedah ingatan, gak ada DB - v8
 // DB-nya pake db-mesin.js, lewat Otak Kecil
 // PATOKAN: otak-kecil.js Manajer - panggil perintahLemari(teks, vec) dan bedahPerintah(teks, vec)
 // LACI BARU 6: preferensi, hubungan, peristiwa, pengetahuan, instruksi, koreksi
 // PROFIL PISAH: identitas + orang -> kotak profil, bukan lemari lagi
-// BUDGET 300: Konteks 200 + Sisa 100 untuk jawab = 300
+// BUDGET 500: Konteks 350 + Sisa 150 untuk jawab = 500, profil 30 token
 
 import * as DB from './db-mesin.js';
 
-// 6 LACI BARU - lemari v7, bukan 7 lagi
+// 6 LACI BARU - lemari v8, bukan 7 lagi
 const DAFTAR_LACI = ["preferensi", "hubungan", "peristiwa", "pengetahuan", "instruksi", "koreksi"];
 
-// LACI PROFIL - pisah ke kotak profil v7
+// LACI PROFIL - pisah ke kotak profil v8
 const DAFTAR_PROFIL = ["identitas", "orang"];
 
 // PETA LACI LAMA KE BARU - supaya data lama tidak hilang
@@ -108,7 +108,7 @@ export async function bedahPerintah(teks, vec) {
   if (!bersih || bersih.length < 3) return null;
   const { laci } = await cariLaciPalingMirip(teks, vec);
   const laciBaru = normalisasiLaci(laci);
-  // DIPERBAIKI v7: identitas + orang -> kotak profil, bukan lemari
+  // DIPERBAIKI v8: identitas + orang -> kotak profil, bukan lemari
   if (DAFTAR_PROFIL.includes(laciBaru)) {
     let lama = [];
     try {
@@ -118,7 +118,7 @@ export async function bedahPerintah(teks, vec) {
     if (!Array.isArray(lama)) lama = [];
     if (lama.some(x => samaNilai(x, bersih))) return null;
     lama.push(bersih);
-    // identitas maks 1 saja, sekarang saja, 20 token. orang maks 20.
+    // identitas maks 1 saja, sekarang saja, 30 token. orang maks 20.
     if (laciBaru === "identitas" && lama.length > 1) lama = lama.slice(-1);
     if (laciBaru === "orang" && lama.length > 20) lama = lama.slice(-20);
     if (DB.simpanProfil) await DB.simpanProfil(laciBaru, lama);
@@ -210,7 +210,7 @@ export async function perintahLemari(teks, vec) {
     return "Siap Bos, sudah ditambah ke " + laciBaru + ".";
   }
   if (adaUbah) {
-    // Untuk profil identitas, ubah = timpa jadi 1 saja, sekarang saja, 20 token
+    // Untuk profil identitas, ubah = timpa jadi 1 saja, sekarang saja, 30 token
     if (laciBaru === "identitas") {
       await simpanIsi(laciBaru, [bersihNilai(teks)]);
     } else {
