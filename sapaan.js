@@ -1,5 +1,6 @@
-// sapaan.js - MAVIX V1 - Versi Suara
-// Cuma return, tidak boleh bicara.
+// sapaan.js - ANAK BUAH OT AK KECIL
+// Dipanggil Otak Kecil aja, bukan di depan
+// Cuma return, tidak boleh bicara sendiri
 
 (function() {
   let lastTeks = "";
@@ -22,37 +23,21 @@
     return "malam";
   }
 
-  // ================= NORMALISASI SUARA =================
-  // Betulin hasil salah dengar, sebelum dicek ke kamus.
+  // Betulin salah dengar mic, sebelum dicek
   function normalisasiSuara(teks) {
     let t = teks.toLowerCase().trim();
-
-    // MAVIX sering salah dengar
     t = t.replace(/\b(mabix|mafik|mavik|mabik|pabix|fabix|mavic|navix|mafix|mavixx)\b/g, "mavix");
-
-    // HALO sering salah dengar
     t = t.replace(/\b(alo|hallo|haloo|helo|halloo)\b/g, "halo");
     t = t.replace(/\b(haai|heyy|hey)\b/g, "hai");
-
-    // APA KABAR sering salah dengar
     t = t.replace(/apa\s+khabar/g, "apa kabar");
     t = t.replace(/apa\s+habar/g, "apa kabar");
     t = t.replace(/apa\s+kabar/g, "apa kabar");
-
-    // ASSALAMUALAIKUM sering kepotong
     t = t.replace(/salamualaikum/g, "assalamualaikum");
     t = t.replace(/assalam\s+ualaikum/g, "assalamualaikum");
-
-    // MAKASIH sering salah dengar
     t = t.replace(/\b(makasi|terima\s+kasih)\b/g, "makasih");
     t = t.replace(/\b(thank\s+you|thanks)\b/g, "makasih");
-
-    // Buang kata pengisi suara
     t = t.replace(/^(eh+|hmm+|anu|eee+|ah+)\s+/g, "");
-
-    // Suara tidak ada koma / titik
     t = t.replace(/[.,!?]+/g, " ").replace(/\s+/g, " ").trim();
-
     return t;
   }
 
@@ -87,7 +72,6 @@
 
   function otakSapaan(teksAsli) {
     if (!teksAsli) return null;
-    // KUNCI SUARA: betulin dulu, baru dicek
     const tAsli = normalisasiSuara(teksAsli);
     const t = tAsli.replace(/\s+/g, "");
     const sekarang = Date.now();
@@ -100,7 +84,7 @@
       return { teks: jawab, sisaPerintah: sisa, isSapaan: true };
     }
 
-    // Selamat pagi / siang / sore / malam - cek jam
+    // Selamat pagi / siang / sore / malam
     if (t.includes("selamatpagi") || t.includes("selamatsiang") || t.includes("selamatsore") || t.includes("selamatmalam")) {
       let ucap = "pagi";
       if (t.includes("selamatsiang")) ucap = "siang";
@@ -127,7 +111,7 @@
       return { teks: jawab, sisaPerintah: sisa, isSapaan: true };
     }
 
-    // Kabar - dicek SEBELUM "baik" setuju
+    // Kabar
     if (t.includes("apakabar") || t.includes("kabarmu") || t.includes("kabarnya") || t.includes("gimanakabar") || t.includes("bagaimanakabar") || t.includes("kabarbaik")) {
       lastTeks = tAsli; lastWaktu = sekarang;
       const sisa = ambilSisa(tAsli, daftarKabar);
