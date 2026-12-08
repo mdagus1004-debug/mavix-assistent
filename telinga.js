@@ -1,4 +1,4 @@
-// telinga.js - V20.4 - SEMUA KAYAK PAS DIAM
+// telinga.js - V20.4 - SEMUA KAYAK PAS DIAM - OUTPUT KE ROUTER.JS
 // Cara pakai:
 // - MAVIX DIAM: TEKAN DAN TAHAN -> BICARA -> LEPAS -> KIRIM (denger dari 0ms)
 // - MAVIX BICARA: SENTUH -> PAUSE + DENGAR dari 0ms. Lepas <150ms = TETEP PAUSE. Lepas >150ms = POTONG + KIRIM
@@ -6,6 +6,8 @@
 // UPDATE: + Deteksi "Panggil Verra / Mavix" -> kunci suara via setSuara() di mulut.js
 // UPDATE 2: Kalau cuma "Panggil Verra" doang, jawab "Iya Bos, Verra di sini" pakai suara baru
 // UPDATE 3 V20.4: + Deteksi "Gantian aja" -> mode gantian via setGantian() di mulut.js
+// UPDATE ROUTER: Output telinga HANYA ke window.MAVIX.router.tanya(), tidak ke otak langsung
+// Alur: Telinga -> Router (satpam) -> Otak Kecil (offline) / Otak Depan (online)
 
 if (window.__TELINGA_UDAH_LOAD) {
   console.log("telinga.js sudah dimuat, lewati yang kedua");
@@ -143,7 +145,7 @@ function cekPanggilan(teks){
   return filterTelinga(t);
 }
 
-// ===== KIRIM HASIL KE OTAK MAVIX =====
+// ===== KIRIM HASIL KE ROUTER (SATPAM) - BUKAN LANGSUNG KE OTAK =====
 function kirimHasilKeOtak(teksMasuk){
   var teksFinalBersih = filterTelinga(emberFinal);
   var teksInterimBersih = filterTelinga(teksInterim);
@@ -161,8 +163,8 @@ function kirimHasilKeOtak(teksMasuk){
 
   if (!teks) return;
 
-  // Cek panggilan dulu, baru kirim sisa teks ke otak
-  // "panggil verra ceritain..." -> kunci verra, otak terima "ceritain..."
+  // Cek panggilan dulu, baru kirim sisa teks ke router
+  // "panggil verra ceritain..." -> kunci verra, router terima "ceritain..."
   // "panggil verra" doang -> kunci verra, sisa kosong, jawab langsung pakai suara baru
   // "gantian aja" doang -> mode gantian, jawab langsung
   teks = cekPanggilan(teks);
@@ -177,7 +179,7 @@ function kirimHasilKeOtak(teksMasuk){
       if (siapa === 'gantian') bicara("Oke Bos, sekarang gantian ya");
       else bicara(siapa === 'verra' ? "Iya Bos, Verra di sini" : "Iya Bos, Mavix di sini");
     } else {
-      console.log("TELINGA: Cuma panggilan, suara udah kekunci, gak kirim ke otak");
+      console.log("TELINGA: Cuma panggilan, suara udah kekunci, gak kirim ke router");
     }
     return;
   }
@@ -197,10 +199,11 @@ function kirimHasilKeOtak(teksMasuk){
   teksFinal = "";
   teksInterim = "";
 
-  if (typeof window.kirimKeOtak === 'function') {
-    window.kirimKeOtak(teks);
-  } else if (typeof tanyaKeMAVIX === 'function') {
-    tanyaKeMAVIX(teks).catch(function(e){ console.log("telinga -> otak error:", e); });
+  // OUTPUT HANYA KE ROUTER - Router yang putuskan ke Otak Kecil / Otak Depan
+  if (window.MAVIX.router && typeof window.MAVIX.router.tanya === 'function') {
+    window.MAVIX.router.tanya(teks).catch(function(e){ console.log("telinga -> router error:", e); });
+  } else {
+    console.log("TELINGA: Router belum siap, teks dibuang:", teks);
   }
 }
 
