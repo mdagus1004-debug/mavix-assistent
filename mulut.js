@@ -1,338 +1,365 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MAVIXINTESIX - SUARA</title>
-<style>
-* { margin:0; padding:0; box-sizing:border-box; font-family:sans-serif; }
-body { height:100vh; overflow:hidden; background:#000; }
-#layar-suara{ position:fixed; top:0; left:0; width:100%; height:100%; overflow:hidden; cursor:pointer; background:#000; display:flex; justify-content:center; align-items:center; touch-action:none; -webkit-user-select:none; user-select:none; }
-#muka-robot, #muka-robot-2, #video-diam, #video-ngomong{
-  width:100%; height:100%; object-fit:cover; position:absolute; top:0; left:0;
-  opacity:0; transition:opacity 0.18s ease; pointer-events:none;
-  background:#000;
-}
-#muka-robot.on, #muka-robot-2.on, #video-diam.on, #video-ngomong.on{ opacity:1; }
-#layar-suara.nahan{ filter:brightness(1.2); }
-#petunjuk{ position:absolute; bottom:20px; left:0; width:100%; text-align:center; color:#fff; font-size:14px; text-shadow:0 0 10px #000; opacity:0.8; pointer-events:none; z-index:10; }
-#layarJadwal{
-  position:absolute; top:0; left:0; width:100%; height:100%; z-index:20;
-  background:#E8ECEF; color:#0A1220;
-  padding:24px 16px; display:none; overflow:auto;
-}
-#layarJadwal.muncul{ display:block; }
-#layarJadwal button{
-  -webkit-touch-callout:none;
-  -webkit-user-select:none;
-  user-select:none;
-  touch-action:none;
-}
-#bannerTahan{
-  display:none; text-align:center; padding:12px; border-radius:12px;
-  margin-bottom:12px; font-weight:bold; color:#0A1220;
-}
-@media (min-width:768px) and (orientation:landscape){
-  #muka-robot, #muka-robot-2, #video-diam, #video-ngomong{
-    width:auto;
-    height:100%;
-    aspect-ratio:9/16;
-    left:50%;
-    transform:translateX(-50%);
-    object-fit:cover;
-  }
-}
-</style>
-</head>
-<body>
-<div id="layar-suara">
-  <video id="video-diam" src="verra-diam.mp4" poster="verra-diam.jpg" autoplay muted loop playsinline preload="auto" class="on"></video>
-  <video id="video-ngomong" src="verra-ngomong.mp4" poster="verra-diam.jpg" muted loop playsinline preload="none"></video>
-  <img id="muka-robot" src="verra-diam.jpg">
-  <img id="muka-robot-2" src="verra-diam.jpg">
-  <img id="gambar-satelit" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain; z-index:5; background:#000;">
-  <div id="layarJadwal" onclick="event.stopPropagation()" onpointerdown="event.stopPropagation()" onpointerup="event.stopPropagation()" onpointercancel="event.stopPropagation()"></div>
-  <div id="petunjuk">Tahan untuk bicara | Sentuh cepat untuk lanjut</div>
-</div>
-<script>
+// mulut.js - V12 - BICARA 3 LAPIS + PAUSE / LANJUT + GANTIAN
+// Lapis 1: APIPedia via server /suara -> Lapis 2: Edge langsung -> Lapis 3: HP speechSynthesis
+// Sambung dengan telinga.js V20
+// ATURAN: bicara() saja yang bicara. pauseBicara() untuk pause, lanjutBicara() untuk lanjut.
+if (window.__MULUT_UDAH_LOAD) {
+  console.log("mulut.js udah ke-load, skip yang kedua");
+} else {
+window.__MULUT_UDAH_LOAD = true;
 window.MAVIX = window.MAVIX || {};
-window.MAVIX.sedangNgomong = false;
+window.MAVIX.terakhirBicara = window.MAVIX.terakhirBicara || 0;
+window.MAVIX.teksTerakhirDiomongin = window.MAVIX.teksTerakhirDiomongin || "";
+window.MAVIX.idBicara = window.MAVIX.idBicara || 0;
 window.MAVIX.sedangJeda = false;
-window.MAVIX.mode = localStorage.getItem('modeMavix') || "NGOBROL";
-window.MAVIX.suaraAktif = localStorage.getItem('suaraAktif') || "verra";
-window.MAVIX.ekspresi = "diam";
-window.MAVIX.sedangKedip = false;
-['senang','sedih','kaget','marah','takut','mikir','diam','ngantuk','tidur'].forEach(n=>{
-  const a = new Image(); a.src = 'mavix-' + n + '.jpg';
-  const b = new Image(); b.src = 'verra-' + n + '.jpg';
-});
-</script>
-<script src="otak-ingatan.js"></script>
-<script src="sapaan.js"></script>
-<script src="otak-nalar.js"></script>
-<script src="otak-fakta.js"></script>
-<script src="otak-live.js"></script>
-<script src="otak-kecil.js"></script>
-<script src="mulut.js"></script>
-<script src="telinga.js"></script>
-<script src="otak-depan.js"></script>
-<script>
-const mukaEl = document.getElementById('muka-robot');
-const mukaEl2 = document.getElementById('muka-robot-2');
-const videoDiam = document.getElementById('video-diam');
-const videoBicara = document.getElementById('video-ngomong');
-let mukaAktif = mukaEl;
-let timerBersih = null;
-function prefixKarakter(){
-  const s = (window.MAVIX && window.MAVIX.suaraAktif) || 'verra';
-  if (String(s).toLowerCase().includes('mavix') || String(s).toLowerCase().includes('mavis') || String(s).toLowerCase().includes('mavik')) return 'mavix';
-  return 'verra';
+window.MAVIX.sedangPause = window.MAVIX.sedangPause || false;
+// Kunci suara. 'verra' = cewe, 'mavix' = cowok. Default awal verra + nempel terus.
+window.MAVIX.suaraAktif = localStorage.getItem('suaraAktif') || window.MAVIX.suaraAktif || 'verra';
+// Mode suara: 'kunci' = kekunci sampe dipanggil, 'gantian' = tiap habis ngomong 1x ganti
+window.MAVIX.modeSuara = localStorage.getItem('modeSuara') || window.MAVIX.modeSuara || 'kunci';
+
+const URL_ROBOT_MULUT = "https://mavix-assistant.onrender.com";
+let audioLapis = null;
+let audioLagiMain = false;
+
+function tidur(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+function bersihTeks(teksAsli) {
+  if (!teksAsli) return "";
+  if (typeof teksAsli === 'object') teksAsli = teksAsli.teks || "";
+  let t = String(teksAsli);
+  t = t.replace(/https?:\/\/\S+/gi, " ");
+  t = t.replace(/www\.\S+/gi, " ");
+  t = t.replace(/```[\s\S]*?```/g, " ");
+  t = t.replace(/`([^`]+)`/g, "$1");
+  t = t.replace(/!\[.*?\]\(.*?\)/g, " ");
+  t = t.replace(/\[([^\]]+)\]\(.*?\)/g, "$1");
+  t = t.replace(/[#*_~^<>|\\\/=+@%$\[\]{}()]/g, " ");
+  t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2000}-\u{206F}]/gu, " ");
+  const ganti = {
+    "dll": "dan lain lain", "dst": "dan seterusnya", "dsb": "dan sebagainya",
+    "yg": "yang", "dgn": "dengan", "utk": "untuk", "sdh": "sudah",
+    "blm": "belum", "gk": "nggak", "gpp": "nggak apa apa", "bgt": "banget",
+    "km": "kamu", "dr": "dari", "pd": "pada", "tdk": "tidak",
+    "jgn": "jangan", "krn": "karena", "tp": "tapi", "sy": "saya",
+    "btw": "bicara bicara", "otw": "di jalan",
+    "AI": "A I", "API": "A P I", "URL": "U R L",
+    "HTML": "H T M L", "CSS": "C S S", "JS": "J S"
+  };
+  for (const k in ganti) { t = t.replace(new RegExp("\\b" + k + "\\b", "gi"), ganti[k]); }
+  t = t.replace(/[…]/g, ". ");
+  t = t.replace(/[!?]+/g, ". ");
+  t = t.replace(/[,;:]+/g, ", ");
+  t = t.replace(/[.]+/g, ". ");
+  t = t.replace(/["'“”‘’«»]/g, " ");
+  t = t.replace(/[-–—_]+/g, " ");
+  t = t.replace(/(\d+)\.(\d+)/g, "$1 koma $2");
+  t = t.replace(/(\d+):(\d+)/g, "$1 lewat $2");
+  t = t.replace(/\s+/g, " ").trim();
+  return t;
 }
-function fileKarakter(nama){
-  return prefixKarakter() + '-' + nama + '.jpg';
+
+function panggilGantiMuka(nama){
+  try {
+    if (window.MAVIX && typeof window.MAVIX.jagaMuka === 'function') {
+      window.MAVIX.jagaMuka(nama);
+      return;
+    }
+    if (typeof gantiMuka === 'function') gantiMuka(nama);
+  } catch(e) {}
 }
-function videoKarakter(nama){
-  return prefixKarakter() + '-' + nama + '.mp4';
+
+function pilihSuara(){
+  const list = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+  const cari = window.MAVIX.suaraAktif === 'mavix' ? ['Ardi', 'id-ID-Ardi'] : ['Gadis', 'id-ID-Gadis'];
+  for (let k of cari){
+    const ketemu = list.find(v => v.name.includes(k));
+    if (ketemu) return ketemu;
+  }
+  return list.find(v => v.lang === 'id-ID') || null;
 }
-function setVideoKarakter(videoEl, nama){
-  const srcBaru = videoKarakter(nama);
-  const srcLama = videoEl.getAttribute('src') || '';
-  if (!srcLama.endsWith(srcBaru)){
-    videoEl.pause();
-    videoEl.setAttribute('src', srcBaru);
-    videoEl.setAttribute('poster', prefixKarakter() + '-diam.jpg');
-    try { videoEl.load(); } catch(e) {}
+
+function setSuara(nama){
+  if (nama === 'verra' || nama === 'mavix'){
+    window.MAVIX.suaraAktif = nama;
+    window.MAVIX.modeSuara = 'kunci';
+    try { localStorage.setItem('suaraAktif', nama); localStorage.setItem('modeSuara', 'kunci'); } catch(e) {}
+    console.log("MULUT KUNCI SUARA:", nama);
   }
 }
-// NEMPEL TERUS: bungkus setSuara dari mulut.js biar kesimpen di HP
-(function(){
-  const asli = window.setSuara || (window.MAVIX && window.MAVIX.setSuara);
-  if (!asli) return;
-  const bungkus = function(nama){
-    const hasil = asli(nama);
+function setGantian(){
+  window.MAVIX.modeSuara = 'gantian';
+  try { localStorage.setItem('modeSuara', 'gantian'); localStorage.setItem('suaraAktif', window.MAVIX.suaraAktif); } catch(e) {}
+  console.log("MULUT MODE GANTIAN, mulai dari:", window.MAVIX.suaraAktif);
+}
+function gantiSetelahBicara(){
+  if (window.MAVIX.modeSuara !== 'gantian') return;
+  window.MAVIX.suaraAktif = (window.MAVIX.suaraAktif === 'verra') ? 'mavix' : 'verra';
+  try { localStorage.setItem('suaraAktif', window.MAVIX.suaraAktif); } catch(e) {}
+  console.log("MULUT GANTIAN -> sekarang:", window.MAVIX.suaraAktif);
+}
+
+function stopAudioLapis(){
+  try {
+    if (audioLapis){
+      audioLapis.pause();
+      audioLapis.src = "";
+      audioLapis = null;
+    }
+    audioLagiMain = false;
+  } catch(e) {}
+}
+
+function mainkanBlobAudio(blob){
+  return new Promise((resolve) => {
     try {
-      const s = String(nama || '').toLowerCase();
-      const fix = s.includes('mavix') || s.includes('mavis') ? 'mavix' : 'verra';
-      window.MAVIX.suaraAktif = fix;
-      localStorage.setItem('suaraAktif', fix);
-    } catch(e) {}
-    return hasil;
-  };
-  window.setSuara = bungkus;
-  if (window.MAVIX) window.MAVIX.setSuara = bungkus;
-})();
-// Samain video awal sama suara yang kesimpen
-try {
-  const p = prefixKarakter();
-  videoDiam.setAttribute('src', p + '-diam.mp4');
-  videoDiam.setAttribute('poster', p + '-diam.jpg');
-  videoBicara.setAttribute('src', p + '-ngomong.mp4');
-  videoBicara.setAttribute('poster', p + '-diam.jpg');
-  mukaEl.src = p + '-diam.jpg';
-  mukaEl2.src = p + '-diam.jpg';
-  videoDiam.load();
-} catch(e) {}
-videoDiam.addEventListener('error', ()=>{ tampilGambar(fileKarakter('diam')); });
-videoBicara.addEventListener('error', ()=>{ tampilGambar(fileKarakter('diam')); });
-function bersihinYangLama(kecuali){
-  clearTimeout(timerBersih);
-  timerBersih = setTimeout(()=>{
-    [mukaEl, mukaEl2, videoDiam, videoBicara].forEach(el=>{
-      if (el !== kecuali) el.classList.remove('on');
-    });
-    if (videoDiam !== kecuali) videoDiam.pause();
-    if (videoBicara !== kecuali) videoBicara.pause();
-  }, 200);
-}
-function tampilGambar(src){
-  const baru = (mukaAktif === mukaEl) ? mukaEl2 : mukaEl;
-  const imgCek = new Image();
-  imgCek.onload = ()=>{
-    if (baru.getAttribute('src') !== src) baru.src = src;
-    mukaAktif = baru;
-    baru.classList.add('on');
-    bersihinYangLama(baru);
-  };
-  imgCek.onerror = ()=>{
-    if (src !== 'mavix-diam.jpg' && src !== 'verra-diam.jpg') tampilGambar(fileKarakter('diam'));
-  };
-  imgCek.src = src;
-  if (imgCek.complete && imgCek.naturalWidth > 0) imgCek.onload();
-}
-function tampilVideo(video){
-  video.play().catch(()=>{ tampilGambar(fileKarakter('diam')); });
-  video.classList.add('on');
-  bersihinYangLama(video);
-}
-function gantiMuka(nama){
-  window.MAVIX.ekspresi = nama;
-  mulaiHitungTidur();
-  if (nama === 'diam'){ setVideoKarakter(videoDiam, 'diam'); tampilVideo(videoDiam); return; }
-  if (nama === 'ngomong'){ setVideoKarakter(videoBicara, 'ngomong'); tampilVideo(videoBicara); return; }
-  if (nama === 'diam-gambar'){ tampilGambar(fileKarakter('diam')); return; }
-  tampilGambar(fileKarakter(nama));
-}
-const gambarSatelitEl = document.getElementById('gambar-satelit');
-let timerGambarSatelit = null;
-function tampilkanGambar(url){
-  if(!url || !gambarSatelitEl) return;
-  clearTimeout(timerGambarSatelit);
-  gambarSatelitEl.src = url;
-  gambarSatelitEl.style.display = 'block';
-  timerGambarSatelit = setTimeout(()=>{
-    gambarSatelitEl.style.display = 'none';
-    gambarSatelitEl.src = '';
-  }, 15000);
-}
-window.tampilkanGambar = tampilkanGambar;
-if(gambarSatelitEl){
-  gambarSatelitEl.addEventListener('click', (e)=>{
-    e.stopPropagation();
-    clearTimeout(timerGambarSatelit);
-    gambarSatelitEl.style.display = 'none';
-    gambarSatelitEl.src = '';
-    gantiMuka('diam');
+      stopAudioLapis();
+      const url = URL.createObjectURL(blob);
+      const a = new Audio(url);
+      audioLapis = a;
+      audioLagiMain = true;
+      let udah = false;
+      const selesai = (ok) => {
+        if (udah) return;
+        udah = true;
+        audioLagiMain = false;
+        try { URL.revokeObjectURL(url); } catch(e) {}
+        if (audioLapis === a) audioLapis = null;
+        resolve(!!ok);
+      };
+      a.onplay = () => { if (!window.MAVIX.sedangPause) panggilGantiMuka('ngomong'); };
+      a.onended = () => selesai(true);
+      a.onerror = () => selesai(false);
+      a.play().catch(()=> selesai(false));
+      setTimeout(()=>{ if (!udah) selesai(false); }, 20000);
+    } catch(e) { resolve(false); }
   });
 }
-window.MAVIX.jagaMuka = function(nama){
-  if (nama === 'diam' && window.MAVIX.sedangNgomong && window.MAVIX.sedangJeda){
-    gantiMuka('diam-gambar');
-    return;
-  }
-  if (nama === 'diam' && window.MAVIX.sedangNgomong && !window.MAVIX.sedangJeda) return;
-  gantiMuka(nama);
-};
-function deteksiEkspresi(teks, emosiSuaraKamu){
-  if (!teks) return 'senang';
-  const t = teks.toLowerCase();
-  if (t.includes('sedih') || t.includes('meninggal') || t.includes('sakit') || t.includes('capek') || t.includes('kecewa') || t.includes('nangis')) return 'sedih';
-  if (t.includes('marah') || t.includes('kesal') || t.includes('bodo') || t.includes('nyebelin')) return 'marah';
-  if (t.includes('kaget') || t.includes('wow') || t.includes('masyaallah') || t.includes('serius') || t.includes('hah') || t.includes('astaga')) return 'kaget';
-  if (t.includes('takut') || t.includes('bahaya') || t.includes('hati-hati') || t.includes('hati hati') || t.includes('serem')) return 'takut';
-  if (t.includes('mikir') || t.includes('bentar') || t.includes('tunggu') || t.includes('hmm') || t.includes('sebentar')) return 'mikir';
-  if (t.includes('senang') || t.includes('hebat') || t.includes('mantap') || t.includes('asyik') || t.includes('haha') || t.includes('luc')) return 'senang';
-  if (emosiSuaraKamu === 'sedih' || emosiSuaraKamu === 'marah' || emosiSuaraKamu === 'kaget' || emosiSuaraKamu === 'takut') return emosiSuaraKamu;
-  return 'senang';
-}
-let timerMulut = null;
-setTimeout(()=>{ videoBicara.preload = 'auto'; videoBicara.load(); }, 2000);
-let timerNgantuk = null;
-let timerTidur = null;
-function lagiNahanLayar(){
-  const layarCek = document.getElementById('layar-suara');
-  return layarCek && layarCek.classList.contains('nahan');
-}
-function mulaiHitungTidur(){
-  clearTimeout(timerNgantuk);
-  clearTimeout(timerTidur);
-  timerNgantuk = setTimeout(jadiNgantuk, 55000);
-  timerTidur = setTimeout(jadiTidur, 60000);
-}
-function jadiNgantuk(){
-  if (window.MAVIX.sedangNgomong || lagiNahanLayar()) { mulaiHitungTidur(); return; }
-  if (window.MAVIX.ekspresi === 'tidur') return;
-  window.MAVIX.ekspresi = 'ngantuk';
-  tampilGambar(fileKarakter('ngantuk'));
-}
-function jadiTidur(){
-  if (window.MAVIX.sedangNgomong || lagiNahanLayar()) { mulaiHitungTidur(); return; }
-  window.MAVIX.ekspresi = 'tidur';
-  tampilGambar(fileKarakter('tidur'));
-}
-function resetTidur(){
-  if (window.MAVIX.ekspresi === 'tidur' || window.MAVIX.ekspresi === 'ngantuk'){ gantiMuka('diam'); return true; }
-  mulaiHitungTidur();
-  return false;
-}
-document.addEventListener('mousemove', ()=>{ if (window.MAVIX.ekspresi !== 'tidur' && window.MAVIX.ekspresi !== 'ngantuk') mulaiHitungTidur(); });
-mulaiHitungTidur();
-</script>
-<script>
-const URL_ROBOT = "https://mavix-assistant.onrender.com";
-function banguninRobot(){
-  fetch(URL_ROBOT).then(()=>console.log("Robot masih bangun")).catch(()=>console.log("Robot lagi dibangunin..."));
-}
-banguninRobot();
-setInterval(banguninRobot, 5 * 60 * 1000);
-</script>
-<script>
-const layar = document.getElementById('layar-suara');
-const petunjuk = document.getElementById('petunjuk');
-let sudahDisapa = false;
-let idBicaraTerbaru = 0;
-async function sapaBicara(teks){
-  if (!teks) return;
-  idBicaraTerbaru++;
-  const idSaya = idBicaraTerbaru;
-  const emosiTerakhir = window.MAVIX.emosiSuaraTerakhir || null;
-  const eks = deteksiEkspresi(teks, emosiTerakhir);
-  gantiMuka('mikir');
+
+async function bicaraAPIPedia(teks){
   try {
-    if (typeof bicara === "function") await bicara(teks);
-  } catch(e) { console.log("sapaBicara error:", e); }
-  if (idSaya !== idBicaraTerbaru) return;
-  clearInterval(timerMulut);
-  gantiMuka(eks);
-  setTimeout(()=>{ if (idSaya === idBicaraTerbaru) gantiMuka('diam'); }, 2000);
-}
-async function kirimKeOtak(teks){
-  if (!teks) return;
-  if (typeof tanyaKeMAVIX !== 'function') return;
-  const jawaban = await tanyaKeMAVIX(teks);
-  if (jawaban) {
-    const eks = deteksiEkspresi(jawaban, window.MAVIX.emosiSuaraTerakhir);
-    gantiMuka(eks);
-    setTimeout(()=>{ gantiMuka('diam'); }, 2000);
-  } else {
-    if (!window.MAVIX.sedangNgomong) gantiMuka('diam');
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=> ctrl.abort(), 8000);
+    const res = await fetch(URL_ROBOT_MULUT + "/suara", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teks: teks, suara: window.MAVIX.suaraAktif }),
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const blob = await res.blob();
+    if (!blob || blob.size < 500) return false;
+    return await mainkanBlobAudio(blob);
+  } catch(e) {
+    console.log("LAPIS 1 APIPedia gagal, jatuh ke Edge:", e.message || e);
+    return false;
   }
 }
-window.kirimKeOtak = kirimKeOtak;
-function berhentiBicara(){
-  idBicaraTerbaru++;
-  if (typeof stopBicara === "function") stopBicara();
-  window.MAVIX.sedangNgomong = false;
-  window.MAVIX.sedangJeda = false;
-  clearInterval(timerMulut);
-  window.MAVIX.terakhirBicara = Date.now();
-  gantiMuka('diam');
-}
-function sapaAwal(){
-  if (sudahDisapa) return;
-  sudahDisapa = true;
-  if (petunjuk) petunjuk.style.display = 'none';
-  sapaBicara("Assalamualaikum warohmatullohi wa barokatuh, semoga Aulloh memasukkan kita kedalam surga, amiin");
-}
-function bangunTidurDanSapa(){
-  if (window.MAVIX.ekspresi !== 'tidur' && window.MAVIX.ekspresi !== 'ngantuk') return false;
-  const lagiTidur = window.MAVIX.ekspresi === 'tidur';
-  resetTidur();
-  if (!sudahDisapa){
-    sudahDisapa = true;
-    if (petunjuk) petunjuk.style.display = 'none';
+
+async function bicaraEdge(teks){
+  try {
+    const voice = window.MAVIX.suaraAktif === 'mavix' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
+    const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='id-ID'><voice name='" + voice + "'><prosody rate='0%' pitch='0%'>" + teks.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</prosody></voice></speak>";
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=> ctrl.abort(), 8000);
+    const res = await fetch("https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/ssml+xml",
+        "User-Agent": "Mozilla/5.0",
+        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3"
+      },
+      body: ssml,
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const blob = await res.blob();
+    if (!blob || blob.size < 500) return false;
+    return await mainkanBlobAudio(blob);
+  } catch(e) {
+    console.log("LAPIS 2 Edge gagal, jatuh ke HP:", e.message || e);
+    return false;
   }
-  if (lagiTidur) setTimeout(()=>{ sapaBicara("Maaf, tadi ketiduran"); }, 350);
+}
+
+function bicaraHP(teks, isTerakhir) {
+  return new Promise((resolve) => {
+    try {
+      if (!('speechSynthesis' in window)) return resolve(true);
+      const u = new SpeechSynthesisUtterance(teks);
+      u.lang = 'id-ID';
+      const v = pilihSuara();
+      if (v) u.voice = v;
+      if (teks.includes("?")) { u.pitch = 1.3; u.rate = 1.05; }
+      else if (teks.includes("!")) { u.pitch = 1.2; u.rate = 1.1; }
+      else { u.pitch = 1.0; u.rate = 1.0; }
+      let udah = false;
+      const selesai = () => {
+        if (!udah) {
+          udah = true;
+          if (isTerakhir) panggilGantiMuka('diam');
+          resolve(true);
+        }
+      };
+      u.onstart = () => {
+        if (!window.MAVIX.sedangPause) panggilGantiMuka('ngomong');
+      };
+      u.onend = selesai;
+      u.onerror = selesai;
+      window.speechSynthesis.speak(u);
+      setTimeout(selesai, 20000);
+    } catch(e) { resolve(true); }
+  });
+}
+
+async function bicaraSatuKalimat(teks, isTerakhir){
+  let ok = await bicaraAPIPedia(teks);
+  if (ok) return true;
+  if (window.MAVIX.sedangPause) return true;
+  ok = await bicaraEdge(teks);
+  if (ok) return true;
+  if (window.MAVIX.sedangPause) return true;
+  await bicaraHP(teks, isTerakhir);
   return true;
 }
-layar.addEventListener('pointerdown', (e) => {
-  if (window.MAVIX.ekspresi === 'tidur' || window.MAVIX.ekspresi === 'ngantuk'){
-    bangunTidurDanSapa();
-    return;
+
+function potongPerKalimat(teks){
+  let hasil = teks.match(/[^.,!?]+[.,!?]+|[^.,!?]+$/g) || [teks];
+  hasil = hasil.map(s => s.trim()).filter(s => s.length > 0);
+  let final = [];
+  for (let k of hasil){
+    if (k.length <= 300){ final.push(k); continue; }
+    let sisa = k;
+    while (sisa.length > 300){
+      let potong = sisa.slice(0, 300);
+      let spasi = potong.lastIndexOf(" ");
+      if (spasi > 150) potong = potong.slice(0, spasi);
+      final.push(potong.trim());
+      sisa = sisa.slice(potong.length).trim();
+    }
+    if (sisa) final.push(sisa);
   }
-  if (!sudahDisapa) { sapaAwal(); return; }
-  mulaiHitungTidur();
-  layar.classList.add('nahan');
-  if (window.mulaiDengerin) window.mulaiDengerin();
-});
-function lepasTahan(){
-  layar.classList.remove('nahan');
-  mulaiHitungTidur();
-  if (!sudahDisapa) return;
-  if (window.berhentiDengerin) window.berhentiDengerin();
+  return final;
 }
-layar.addEventListener('pointerup', lepasTahan);
-layar.addEventListener('pointercancel', lepasTahan);
-layar.addEventListener('contextmenu', (e) => e.preventDefault());
-</script>
-</body>
-</html>
+
+async function tungguKalauPause(idSaya) {
+  while (window.MAVIX.sedangPause) {
+    if (idSaya !== window.MAVIX.idBicara) return false;
+    await tidur(100);
+  }
+  return true;
+}
+
+async function bicara(teksAsli) {
+  if (!teksAsli) return;
+  const teks = bersihTeks(teksAsli);
+  if (!teks) return;
+  window.MAVIX.teksTerakhirDiomongin = teks;
+  window.MAVIX.terakhirBicara = Date.now();
+  window.MAVIX.sedangNgomong = true;
+  window.MAVIX.sedangPause = false;
+  window.MAVIX.sedangJeda = false;
+  window.MAVIX.idBicara++;
+  const idSaya = window.MAVIX.idBicara;
+  const suaraBuatKaliIni = window.MAVIX.suaraAktif;
+  const potongan = potongPerKalimat(teks);
+  for (let i = 0; i < potongan.length; i++) {
+    if (idSaya !== window.MAVIX.idBicara) return;
+    let bolehLanjut = await tungguKalauPause(idSaya);
+    if (!bolehLanjut) return;
+    const isTerakhir = (i === potongan.length - 1);
+    window.MAVIX.suaraAktif = suaraBuatKaliIni;
+    await bicaraSatuKalimat(potongan[i], isTerakhir);
+    bolehLanjut = await tungguKalauPause(idSaya);
+    if (!bolehLanjut) return;
+    if (!isTerakhir){
+      if (idSaya !== window.MAVIX.idBicara) return;
+      let akhir = potongan[i].slice(-1);
+      let jeda = 0;
+      if (akhir === '.' || akhir === '!' || akhir === '?') jeda = 600;
+      else if (akhir === ',') jeda = 250;
+      else jeda = 150;
+      if (jeda > 0){
+        window.MAVIX.sedangJeda = true;
+        if (!window.MAVIX.sedangPause) panggilGantiMuka('diam');
+        await tidur(jeda);
+        window.MAVIX.sedangJeda = false;
+        if (idSaya !== window.MAVIX.idBicara) return;
+      }
+    }
+  }
+  window.MAVIX.sedangNgomong = false;
+  window.MAVIX.sedangJeda = false;
+  window.MAVIX.sedangPause = false;
+  window.MAVIX.terakhirBicara = Date.now();
+  gantiSetelahBicara();
+}
+
+function pauseBicara() {
+  if (!window.MAVIX.sedangNgomong) return;
+  window.MAVIX.sedangPause = true;
+  stopAudioLapis();
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e) {}
+  panggilGantiMuka('diam');
+  console.log("MULUT PAUSE - gambar diam, tunggu sentuh lagi untuk lanjut");
+}
+
+function lanjutBicara() {
+  if (!window.MAVIX.sedangPause) return;
+  window.MAVIX.sedangPause = false;
+  panggilGantiMuka('ngomong');
+  console.log("MULUT LANJUT - sambung dari kalimat yang ke-pause");
+}
+
+function stopBicara() {
+  window.MAVIX.idBicara++;
+  window.MAVIX.sedangPause = false;
+  stopAudioLapis();
+  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e) {}
+  window.MAVIX.sedangNgomong = false;
+  window.MAVIX.sedangJeda = false;
+  window.MAVIX.terakhirBicara = Date.now();
+  panggilGantiMuka('diam');
+}
+
+function tampilkanGambar(url){
+  let img = document.getElementById('gambar-satelit');
+  if(!img){
+    img = document.createElement('img');
+    img.id = 'gambar-satelit';
+    img.style.width = '100%';
+    img.style.borderRadius = '12px';
+    img.style.marginTop = '10px';
+    document.body.appendChild(img);
+  }
+  img.src = url;
+}
+
+function bunyiTing() {
+  try {
+    let ctx = new (window.AudioContext || window.webkitAudioContext)();
+    let osc = ctx.createOscillator(); let gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = 880; osc.type = 'sine';
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.start(); osc.stop(ctx.currentTime + 0.3);
+  } catch(e) {}
+}
+
+window.bicara = bicara;
+window.bersihTeks = bersihTeks;
+window.stopBicara = stopBicara;
+window.tampilkanGambar = tampilkanGambar;
+window.bunyiTing = bunyiTing;
+window.pauseBicara = pauseBicara;
+window.lanjutBicara = lanjutBicara;
+window.MAVIX.pauseBicara = pauseBicara;
+window.MAVIX.lanjutBicara = lanjutBicara;
+window.setSuara = setSuara;
+window.MAVIX.setSuara = setSuara;
+window.MAVIX.pilihSuara = pilihSuara;
+window.setGantian = setGantian;
+window.MAVIX.setGantian = setGantian;
+}
