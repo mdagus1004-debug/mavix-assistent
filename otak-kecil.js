@@ -1,7 +1,8 @@
-// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN
+// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 300 TOKEN QWEN
 // Telinga -> Otak Kecil -> Otak Kecil manggil siapa
 // Anak buah: Sapaan, Syaraf, Ingatan, Kalender, DB Mesin
 // Mesin: 1 EMBEDDER + 2 RERANKER Indonesia + 3 QWEN
+// BUDGET: Prompt 50 + Decay 0 + Graph 40 + Validity 30 + Konsolidasi 80 = 200, sisa 100 untuk tanya + jawab
 
 import * as DB from './db-mesin.js';
 import { otakSapaan } from './sapaan.js';
@@ -18,7 +19,6 @@ let jawabanTerakhir = "";
 async function loadMesin() {
   if (EMBEDDER) return true;
   EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small');
-  // Mesin 2 BARU: rerank-indonesia, ngerti Bahasa Indonesia + Melayu
   RERANKER = await pipeline('text-classification', 'madebyaris/rerank-indonesia');
   QWEN = await pipeline('text-generation', 'Xenova/Qwen2.5-0.5B-Instruct');
   DB.setEmbedding(async (teks) => {
@@ -28,22 +28,46 @@ async function loadMesin() {
   return true;
 }
 
+// BARU: hitung token kasar, 1 kata = 1.5 token, supaya tidak jebol 300
+function hitungTokenKasat(teks) {
+  if (!teks) return 0;
+  const kata = String(teks).trim().split(/\s+/).filter(Boolean).length;
+  return Math.ceil(kata * 1.5);
+}
+
+// BARU: potong teks supaya tidak lebih dari budget token
+function potongKeToken(teks, maxToken) {
+  if (!teks) return "";
+  if (hitungTokenKasat(teks) <= maxToken) return teks;
+  const kata = String(teks).split(/\s+/);
+  const maxKata = Math.floor(maxToken / 1.5);
+  return kata.slice(0, maxKata).join(" ");
+}
+
+// BARU: Decay per tipe, 0 token ke Qwen, hitung sebelum Qwen
+function decaySkor(laci, waktu, skorCosine) {
+  if (!waktu) return skorCosine;
+  const umurHari = (Date.now() - waktu) / (1000 * 60 * 60 * 24);
+  if (laci === "identitas" || laci === "instruksi") return skorCosine; // permanen, tidak decay
+  if (laci === "preferensi" || laci === "pengetahuan") return skorCosine * Math.exp(-umurHari / 30); // lambat, 30 hari
+  if (laci === "peristiwa" || laci === "koreksi") return skorCosine * Math.exp(-umurHari / 3); // cepat, 3 hari
+  if (laci === "orang" || laci === "hubungan") return skorCosine * Math.exp(-umurHari / 90); // sangat lambat, 90 hari
+  return skorCosine * Math.exp(-umurHari / 30);
+}
+
 export async function otakKecil(teksAsli) {
   if (!teksAsli) return null;
   await loadMesin();
 
   const teks = teksAsli.toLowerCase().trim();
 
-  // === 1. SYARAF: CEK PRIVASI DULU ===
   const cekPriv = syaraf.cekPrivasi({ isi: teks });
   if (!cekPriv.boleh) {
     return { teks: "Itu sensitif Bos, aku tahan dulu." };
   }
 
-  // === 2. EMBEDDING 1X - DIBAGI KE SEMUA ===
   const vec = await DB.vecDari(teks);
 
-  // === 3. SAPAAN: OTAK KECIL YANG PANGGIL ===
   const hasilSapa = otakSapaan(teksAsli);
   let jawabanSapa = "";
   let teksPerintah = teksAsli;
@@ -58,7 +82,6 @@ export async function otakKecil(teksAsli) {
     teksPerintah = hasilSapa.sisaPerintah;
   }
 
-  // === 4. MANAJER BAGI KERJA ===
   let hasilKerja = "";
   const teksPerintahLower = teksPerintah.toLowerCase();
 
@@ -88,7 +111,6 @@ export async function otakKecil(teksAsli) {
     return { tanyaBalik: "Maksud Bos yang mana?" };
   }
 
-  // === 5. SYARAF: JAGAIN JAWABAN DI AKHIR ===
   let jawabanAkhir = jawabanSapa ? jawabanSapa + " " + hasilKerja : hasilKerja;
   if (Array.isArray(jawabanAkhir)) {
     jawabanAkhir = syaraf.potongMax3(jawabanAkhir).join(", ");
@@ -97,26 +119,27 @@ export async function otakKecil(teksAsli) {
   jawabanAkhir = syaraf.janganUlang(jawabanAkhir, jawabanTerakhir);
   jawabanTerakhir = jawabanAkhir;
 
-  // === 6. SIMPAN CHAT ===
   await DB.simpanChat(teksAsli, "user");
 
   return { teks: jawabanAkhir };
 }
 
-// Cari di lemari pake Embedding + RERANKER Indonesia + Qwen
+// Cari di lemari pake Embedding + RERANKER Indonesia + Qwen - BUDGET 300 TOKEN
 async function cariDiLemari(teks, vec) {
   const semuaLaci = await DB.ambilSemuaLaci();
   if (!semuaLaci.length) return null;
 
-  // Langkah 1 - Mesin 1: Cosine, ambil 5 teratas
-  const scored = semuaLaci.filter(l => l.vec).map(l => ({
-    ...l,
-    skor: DB.cosine(vec, l.vec)
-  })).sort((a, b) => b.skor - a.skor).slice(0, 5);
+  // Langkah 1 - Cosine + Decay, ambil 5 teratas. Decay 0 token ke Qwen.
+  const scored = semuaLaci.filter(l => l.vec).map(l => {
+    const laciNama = l.topik || l.laci || "pengetahuan";
+    const skorCos = DB.cosine(vec, l.vec);
+    const skorDecay = decaySkor(laciNama, l.waktu, skorCos);
+    return { ...l, skor: skorDecay, skorCos };
+  }).sort((a, b) => b.skor - a.skor).slice(0, 5);
 
   if (!scored.length || scored[0].skor < 0.3) return null;
 
-  // Langkah 2 - Mesin 2 BARU: Rerank Indonesia, saring 5 jadi 2
+  // Langkah 2 - Rerank Indonesia, saring 5 jadi 2
   const top2 = [];
   for (const s of scored) {
     const isiLaci = s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi);
@@ -129,12 +152,55 @@ async function cariDiLemari(teks, vec) {
 
   if (pilih2[0].skorRerank < 0.35) return null;
 
-  // Langkah 3 - Mesin 3: Qwen jawab dari 2 ingatan terbaik
-  const konteks = pilih2.map(p => {
+  // Langkah 3 - Qwen jawab dari 2 ingatan terbaik - BUDGET 300 TOKEN
+  // Graph: 40 token, maks 1 hubungan saja
+  let teksGraph = "";
+  try {
+    const isiOrang = await DB.ambilCatatan("orang");
+    const isiHub = await DB.ambilCatatan("hubungan");
+    const kataCari = teks.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+    for (const h of isiHub || []) {
+      const hl = String(h).toLowerCase();
+      if (kataCari.some(k => hl.includes(k))) {
+        teksGraph = potongKeToken(h, 40);
+        break;
+      }
+    }
+    if (!teksGraph && isiOrang && isiOrang.length) {
+      // Kalau tidak ada hubungan, jangan paksa, biar 0 token
+      teksGraph = "";
+    }
+  } catch (e) { teksGraph = ""; }
+
+  // Validity: 30 token, maks sekarang + dulu saja
+  let teksValidity = "";
+  try {
+    const isiIdent = await DB.ambilCatatan("identitas");
+    if (isiIdent && isiIdent.length) {
+      const sekarang = isiIdent[isiIdent.length - 1];
+      const dulu = isiIdent.length > 1 ? isiIdent[isiIdent.length - 2] : "";
+      teksValidity = potongKeToken(`sekarang: ${sekarang}` + (dulu ? `, dulu: ${dulu}` : ""), 30);
+    }
+  } catch (e) { teksValidity = ""; }
+
+  // Konsolidasi: 80 token, maks 500 huruf
+  let konteks = pilih2.map(p => {
     const isiP = p.ringkasan || (Array.isArray(p.isi) ? p.isi.join(", ") : p.isi);
     return '[' + (p.sumber || '') + ' | ' + (p.topik || '') + '] ' + isiP;
   }).join('\n');
-  const prompt = `Kamu Mavix. Jawab dari ingatan ini saja, jangan ngarang. Kata simpel, kasih info utuh, jangan dipotong. Kalau ada deadline / janji, sebut dulu. Kasih alasan kalau perlu.\nIngatan:\n${konteks}\nBos: ${teks}\nMavix:`;
+  konteks = potongKeToken(konteks, 80);
+  if (teksGraph) konteks += '\n[hubungan] ' + teksGraph;
+  if (teksValidity) konteks += '\n[validity] ' + teksValidity;
+
+  // Prompt sistem 50 token, dipotong supaya tidak jebol
+  const promptSistem = potongKeToken(`Kamu Mavix. Jawab dari ingatan ini saja, jangan ngarang. Kata simpel, kasih info utuh, jangan dipotong. Kalau ada deadline / janji, sebut dulu.`, 50);
+  const prompt = `${promptSistem}\nIngatan:\n${konteks}\nBos: ${potongKeToken(teks, 30)}\nMavix:`;
+
+  // Cek total, kalau masih lebih dari 200, potong konteks lagi. Sisa 100 untuk jawab.
+  if (hitungTokenKasat(prompt) > 200) {
+    konteks = potongKeToken(konteks, 50);
+  }
+
   const out = await QWEN(prompt, { max_new_tokens: 300, temperature: 0.3 });
   let jawaban = out[0].generated_text.replace(prompt, '').trim();
 
