@@ -1,11 +1,13 @@
 // otak-depan.js - MANAJER ONLINE SAJA - VIA ROUTER.JS
 // Tugas: HANYA ke Groq, tidak putuskan offline / online lagi
 // Alur: Telinga -> Router (satpam) -> Router coba Otak Kecil dulu
-//       Kalau Otak Kecil tidak bisa, Router lempar ke sini
-//       Di sini: bawa 6 obrolan + 2 ringkasan -> Groq -> jawab -> balik ke Router
+//       Kalau Otak Kecil tidak bisa, Router lempar ke sini + bawa arah
+//       Di sini: bawa 6 obrolan + 2 ringkasan + arah (petunjuk) -> Groq -> jawab -> balik ke Router
 // Catatan: 1. Otak depan TIDAK simpanChat, hanya otak kecil yang simpan via router
 //          2. Otak depan hanya ke Groq, max 100/hari
 //          3. Bawa ke Groq: 6 obrolan + 2 ringkasan (ngobrol + fakta penting) ~2000 token/tanya
+//          4. Arah dari Otak Kecil itu PETUNJUK saja, bisa salah, Groq yang putusin akhir
+//          5. File ini TIDAK pasang window.tanyaKeMAVIX, yang pasang router.js
 
 window.MAVIX = window.MAVIX || {};
 window.MAVIX.sedangProses = false;
@@ -105,14 +107,24 @@ window.MAVIX.laporLepasJadwal = async function(id, tipe, el){
 };
 
 // MANAJER ONLINE: Telinga -> Router -> ke sini, HANYA kalau offline tidak bisa jawab
-// Dipanggil lewat router.js: window.MAVIX.router.tanyaOnline(teks)
-async function tanyaOnline(teksBos) {
+// Dipanggil lewat router.js: window.MAVIX.tanyaOnline(teks, maklumat)
+// maklumat = { arah, skorTerdekat, dekat, alasanGagal } dari Otak Kecil via Router, PETUNJUK saja
+async function tanyaOnline(teksBos, maklumat) {
   if (!teksBos) return "";
   const teks = String(teksBos).trim();
   if (!teks) return "";
   if (window.MAVIX.tahanJadwal && window.MAVIX.tahanJadwal.sudahMasuk) {
     return "";
   }
+  // Bersihin maklumat, jangan kirim vektor mentah ke server, berat + tidak perlu
+  // Kirim cuma arah + skor + dekat (isi pendek), vektor tetap di HP saja
+  const petunjuk = maklumat ? {
+    arah: maklumat.arah || "umum",
+    skorTerdekat: maklumat.skorTerdekat || 0,
+    dekat: Array.isArray(maklumat.dekat) ? maklumat.dekat.slice(0, 3) : [],
+    alasanGagal: maklumat.alasanGagal || maklumat.alasan || "tidak-ketemu",
+    yakin: (maklumat.skorTerdekat || 0) >= 0.3 ? "lumayan-yakin" : "tidak-yakin"
+  } : null;
   idTanyaTerbaru++;
   const idSaya = idTanyaTerbaru;
   try { if (controllerAktif) controllerAktif.abort(); } catch(e) {}
@@ -141,8 +153,9 @@ async function tanyaOnline(teksBos) {
       const res = await fetch(URL_SERVER + "/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // Kirim 2 ringkasan, bukan 1 lagi
-        body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, ringkasanFakta: ringkasanFakta, suara: window.MAVIX.suaraAktif || "verra" }),
+        // Kirim 2 ringkasan + petunjuk arah, bukan 1 lagi
+        // Server / Groq yang putusin akhir, petunjuk boleh salah, jangan dipaksa
+        body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, ringkasanFakta: ringkasanFakta, petunjuk: petunjuk, suara: window.MAVIX.suaraAktif || "verra" }),
         signal: controllerSaya.signal
       });
       if (!masihTerbaru()) return "";
@@ -172,6 +185,6 @@ async function tanyaOnline(teksBos) {
 }
 
 // Biar router.js bisa panggil
+// JANGAN pasang window.tanyaKeMAVIX di sini lagi, yang pasang router.js
 window.MAVIX.tanyaOnline = tanyaOnline;
-window.tanyaKeMAVIX = tanyaOnline;
 window.mulaiOtakDepan = mulaiOtakDepan;
