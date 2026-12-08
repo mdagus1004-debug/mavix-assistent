@@ -1,8 +1,8 @@
-// kalender-fungsi.js - Cuma pecah tanggal + jam, gak ada DB - v7
+// kalender-fungsi.js - Cuma pecah tanggal + jam, gak ada DB - v8
 // DB-nya pake db-mesin.js, lewat Otak Kecil
 // PATOKAN: otak-kecil.js Manajer - panggil perintahKalender(teks, vec), return string / null
 // PISAH v7: jadwal = ada waktu pasti, tugas = ada status selesai / belum
-// BUDGET 300: jadwal + tugas 0 token ke Qwen, cuma dibaca Manajer 20 token saja
+// BUDGET 500: jadwal + tugas 0 token ke Qwen, cuma dibaca Manajer 30 token saja - v8
 
 import * as DB from './db-mesin.js';
 
@@ -128,10 +128,6 @@ function cekTipeTugasJadwal(t){
   const adaJam = pecahJamDariTeks(t) !== null;
   const adaTanggal = pecahTanggalDariTeks(t) !== null;
   const adaKataTugas = t.includes("bayar") || t.includes("beli") || t.includes("kerjakan") || t.includes("kerjain") || t.includes("kirim") || t.includes("telpon") || t.includes("telepon");
-  // Aturan keras v7:
-  // Ada jam / tanggal -> jadwal
-  // Ada kata tugas tapi tidak ada jam / tanggal -> tugas
-  // Ada 2-2nya -> 2-2nya
   if (adaJam || adaTanggal) {
     if (adaKataTugas) return "keduanya";
     return "jadwal";
@@ -159,7 +155,6 @@ export async function perintahKalender(teksAsli, vec) {
         }
       }
     } catch (e) {}
-    // Hapus juga di jadwal, supaya tidak duplikat, tidak diingatkan lagi
     try {
       const semuaJadwal = await DB.ambilSemuaJadwal();
       for (let j of semuaJadwal) {
@@ -190,7 +185,6 @@ export async function perintahKalender(teksAsli, vec) {
       }
       if (cocokKegiatan && cocokTanggal) { await DB.hapusJadwal(j.id); hapusCount++; }
     }
-    // Hapus juga di tugas, supaya tidak duplikat
     try {
       if (DB.ambilSemuaTugas) {
         const semuaTugas = await DB.ambilSemuaTugas();
@@ -235,7 +229,6 @@ export async function perintahKalender(teksAsli, vec) {
 
   // CATAT - pisah jadwal / tugas v7
   const tipe = cekTipeTugasJadwal(t);
-  // Kalau tugas saja, tidak perlu tanggal, simpan ke kotak tugas
   if (tipe === "tugas") {
     const kegiatan = ambilKegiatanTugas(t);
     if (kegiatan && kegiatan.length >= 2) {
@@ -248,7 +241,6 @@ export async function perintahKalender(teksAsli, vec) {
     }
     return null;
   }
-  // Kalau jadwal atau keduanya
   let potonganList = [t];
   let pecahKasat = t.split(/,| dan | terus | lalu | sama /);
   if (pecahKasat.length > 1) {
@@ -261,7 +253,6 @@ export async function perintahKalender(teksAsli, vec) {
     if (satu) { await DB.simpanJadwal(satu); hasil.push(satu); }
   }
   if (hasil.length) {
-    // Kalau keduanya, simpan juga ke tugas, supaya tidak hilang
     if (tipe === "keduanya") {
       try {
         if (DB.simpanTugas) {
@@ -272,7 +263,6 @@ export async function perintahKalender(teksAsli, vec) {
     }
     return "Siap Bos, sudah dicatat " + hasil.length + " jadwal.";
   }
-  // Kalau gagal pecah jadwal tapi ada kata tugas, coba simpan tugas
   if (tipe === "keduanya") {
     const kegiatan = ambilKegiatanTugas(t);
     if (kegiatan && kegiatan.length >= 2 && DB.simpanTugas) {
