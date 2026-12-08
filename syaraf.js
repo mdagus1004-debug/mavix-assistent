@@ -1,9 +1,9 @@
-// syaraf.js - ANAK BUAH OTAK KECIL - 20 PENJAGA - v7
+// syaraf.js - ANAK BUAH OTAK KECIL - 20 PENJAGA - v8
 // Dipanggil Otak Kecil aja
 // Offline 100%, no Fakta, no Live, no Groq
 // Gak ada DB sendiri, DB-nya pake db-mesin.js lewat Otak Kecil
-// BUDGET 300: Konteks 200 + Sisa 100 untuk jawab = 300
-// gabungMalam 430 huruf = 70 token, bukan 500 huruf lagi
+// BUDGET 500: Konteks 350 + Sisa 150 untuk jawab = 500
+// gabungMalam 800 huruf = 130 token, nyambung ke otak-kecil 350 konteks
 
 // === 1. SIMPAN OTOMATIS ===
 export function simpanOtomatis(isi) {
@@ -36,13 +36,13 @@ export function cekKebiasaan(semua, teksBaru) {
   return { kebiasaan: false };
 }
 
-// === 5. GABUNG MALAM - DIPERBAIKI v7: 500 JADI 430 HURUF = 70 TOKEN ===
+// === 5. GABUNG MALAM - DIPERBAIKI v8: 430 JADI 800 HURUF = 130 TOKEN ===
 export function gabungMalam(semuaHariIni) {
   if (!semuaHariIni || semuaHariIni.length === 0) return null;
-  // Ambil isi, gabung, potong 430 huruf saja, supaya 70 token, sisa 100 untuk jawab
+  // Ambil isi, gabung, potong 800 huruf saja, supaya 130 token, sisa 150 untuk jawab
   const gabung = semuaHariIni.map(s => s.isi || s.teks || "").filter(Boolean).join(' | ');
   return {
-    ringkasan: gabung.slice(0, 430),
+    ringkasan: gabung.slice(0, 800),
     jumlah: semuaHariIni.length,
     waktu: Date.now()
   };
@@ -93,13 +93,13 @@ export function jalaninSOP(namaSOP, daftarSOP) {
   return sop.langkah;
 }
 
-// === 12. RINGKAS YANG LAMA - DIPERBAIKI v7: 500 JADI 430 HURUF ===
+// === 12. RINGKAS YANG LAMA - DIPERBAIKI v8: 430 JADI 800 HURUF ===
 export function potongUntukRingkasan(teksPanjang) {
   if (!teksPanjang) return [];
-  if (teksPanjang.length <= 430) return [teksPanjang];
+  if (teksPanjang.length <= 800) return [teksPanjang];
   const potong = [];
-  for (let i = 0; i < teksPanjang.length; i += 430) {
-    potong.push(teksPanjang.slice(i, i + 430));
+  for (let i = 0; i < teksPanjang.length; i += 800) {
+    potong.push(teksPanjang.slice(i, i + 800));
   }
   return potong;
 }
