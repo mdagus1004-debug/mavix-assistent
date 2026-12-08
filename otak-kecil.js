@@ -1,10 +1,10 @@
-// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 300 TOKEN QWEN
+// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN
 // Telinga -> Otak Kecil -> Otak Kecil manggil siapa
 // Anak buah: Sapaan, Syaraf, Ingatan, Kalender, DB Mesin
 // Mesin: 1 EMBEDDER + 1 RERANKER Indonesia + 1 QWEN
-// BUDGET BARU: Konteks 200 + Sisa 100 untuk jawab = 300
-// Konteks 200 = Prompt 40 + Ringkasan 70 + Profil 20 + Tugas 20 + Graph 20 + Tanya Bos 30
-// Decay 0 token, lemari 6 laci, jadwal + vektor_cache 0 token
+// BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
+// Konteks 350 = Prompt 40 + Lemari 80 + Ringkasan 130 + Profil 30 + Tugas 30 + Graph 30 + Tanya Bos 10? -> total dikunci 350 di kode
+// Decay 0 token, lemari 6 laci, jadwal + vektor_cache 0 token, vektor_cache sudah dihapus di db-mesin v8
 
 import * as DB from './db-mesin.js';
 import { otakSapaan } from './sapaan.js';
@@ -111,7 +111,7 @@ export async function otakKecil(teksAsli) {
   return { teks: jawabanAkhir };
 }
 
-// Cari di lemari + ringkasan + profil + tugas - BUDGET 300, KONTEKS 200 + JAWAB 100
+// Cari di lemari + ringkasan + profil + tugas - BUDGET 500, KONTEKS 350 + JAWAB 150
 async function cariDiLemari(teks, vec) {
   const semuaLaci = await DB.ambilSemuaLaci();
   // Langkah 1 - Cosine + Decay, ambil 5 teratas. Decay 0 token ke Qwen.
@@ -137,32 +137,32 @@ async function cariDiLemari(teks, vec) {
     }
   }
 
-  // Langkah 2 - Qwen jawab - BUDGET 200 KONTEKS + 100 JAWAB
-  // Ringkasan: 70 token, maks 1 ringkasan, 430 huruf, dari kotak ringkasan v7
+  // Langkah 2 - Qwen jawab - BUDGET 350 KONTEKS + 150 JAWAB
+  // Ringkasan: 130 token, maks 1 ringkasan, dari kotak ringkasan v8
   let teksRingkasan = "";
   try {
     if (DB.ambilRingkasanTerakhir) {
       const r = await DB.ambilRingkasanTerakhir();
-      if (r) teksRingkasan = potongKeToken(r, 70);
+      if (r) teksRingkasan = potongKeToken(r, 130);
     }
   } catch (e) { teksRingkasan = ""; }
 
-  // Profil: 20 token, maks sekarang saja, dari kotak profil v7, tidak usah dulu
+  // Profil: 30 token, maks sekarang saja, dari kotak profil v8
   let teksProfil = "";
   try {
     if (DB.ambilProfil) {
       const isiIdent = await DB.ambilProfil("identitas");
       if (isiIdent && isiIdent.length) {
         const sekarang = isiIdent[isiIdent.length - 1];
-        teksProfil = potongKeToken(`sekarang: ${sekarang}`, 20);
+        teksProfil = potongKeToken(`sekarang: ${sekarang}`, 30);
       }
     } else {
       const isiIdent = await DB.ambilCatatan("identitas");
-      if (isiIdent && isiIdent.length) teksProfil = potongKeToken(`sekarang: ${isiIdent[isiIdent.length - 1]}`, 20);
+      if (isiIdent && isiIdent.length) teksProfil = potongKeToken(`sekarang: ${isiIdent[isiIdent.length - 1]}`, 30);
     }
   } catch (e) { teksProfil = ""; }
 
-  // Tugas: 20 token, maks 1 tugas saja, yang paling mirip
+  // Tugas: 30 token, maks 1 tugas saja, yang paling mirip
   let teksTugas = "";
   try {
     if (DB.ambilSemuaTugas) {
@@ -172,16 +172,16 @@ async function cariDiLemari(teks, vec) {
         for (const tg of semuaTugas) {
           const tl = String(tg.kegiatan || "").toLowerCase();
           if (kataCari.some(k => tl.includes(k))) {
-            teksTugas = potongKeToken(`${tg.kegiatan} (${tg.status || "belum"})`, 20);
+            teksTugas = potongKeToken(`${tg.kegiatan} (${tg.status || "belum"})`, 30);
             break;
           }
         }
-        if (!teksTugas && semuaTugas[0]) teksTugas = potongKeToken(`${semuaTugas[0].kegiatan} (${semuaTugas[0].status || "belum"})`, 20);
+        if (!teksTugas && semuaTugas[0]) teksTugas = potongKeToken(`${semuaTugas[0].kegiatan} (${semuaTugas[0].status || "belum"})`, 30);
       }
     }
   } catch (e) { teksTugas = ""; }
 
-  // Graph: 20 token, maks 1 hubungan saja
+  // Graph: 30 token, maks 1 hubungan saja
   let teksGraph = "";
   try {
     const isiHub = await DB.ambilCatatan("hubungan");
@@ -189,14 +189,14 @@ async function cariDiLemari(teks, vec) {
     for (const h of isiHub || []) {
       const hl = String(h).toLowerCase();
       if (kataCari.some(k => hl.includes(k))) {
-        teksGraph = potongKeToken(h, 20);
+        teksGraph = potongKeToken(h, 30);
         break;
       }
     }
   } catch (e) { teksGraph = ""; }
 
   // Konteks dari lemari 6 laci + ringkasan + profil + tugas + graph
-  // Total konteks harus maks 200, supaya sisa 100 untuk jawab
+  // Total konteks harus maks 350, supaya sisa 150 untuk jawab
   let konteks = "";
   if (pilih2.length) {
     konteks = pilih2.map(p => {
@@ -214,18 +214,18 @@ async function cariDiLemari(teks, vec) {
 
   // Prompt sistem 40 token, dipendekin supaya hemat
   const promptSistem = potongKeToken(`Kamu Mavix. Jawab dari ingatan saja, jangan ngarang.`, 40);
-  const teksTanya = potongKeToken(teks, 30);
+  const teksTanya = potongKeToken(teks, 60);
   let prompt = `${promptSistem}\nIngatan:\n${konteks}\nBos: ${teksTanya}\nMavix:`;
 
-  // Kunci: kalau prompt lebih dari 200, potong konteks lagi, supaya sisa 100 untuk jawab
-  if (hitungTokenKasat(prompt) > 200) {
-    const kelebihan = hitungTokenKasat(prompt) - 200;
-    const potongKonteks = Math.max(20, 130 - kelebihan);
+  // Kunci: kalau prompt lebih dari 350, potong konteks lagi, supaya sisa 150 untuk jawab
+  if (hitungTokenKasat(prompt) > 350) {
+    const kelebihan = hitungTokenKasat(prompt) - 350;
+    const potongKonteks = Math.max(20, 250 - kelebihan);
     konteks = potongKeToken(konteks, potongKonteks);
     prompt = `${promptSistem}\nIngatan:\n${konteks}\nBos: ${teksTanya}\nMavix:`;
   }
 
-  const out = await QWEN(prompt, { max_new_tokens: 100, temperature: 0.3 });
+  const out = await QWEN(prompt, { max_new_tokens: 150, temperature: 0.3 });
   let jawaban = out[0].generated_text.replace(prompt, '').trim();
 
   if (!jawaban) return null;
