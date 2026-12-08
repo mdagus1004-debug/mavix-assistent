@@ -1,7 +1,9 @@
-// syaraf.js - ANAK BUAH OTAK KECIL - 20 PENJAGA
+// syaraf.js - ANAK BUAH OTAK KECIL - 20 PENJAGA - v7
 // Dipanggil Otak Kecil aja
 // Offline 100%, no Fakta, no Live, no Groq
 // Gak ada DB sendiri, DB-nya pake db-mesin.js lewat Otak Kecil
+// BUDGET 300: Konteks 200 + Sisa 100 untuk jawab = 300
+// gabungMalam 430 huruf = 70 token, bukan 500 huruf lagi
 
 // === 1. SIMPAN OTOMATIS ===
 export function simpanOtomatis(isi) {
@@ -34,11 +36,13 @@ export function cekKebiasaan(semua, teksBaru) {
   return { kebiasaan: false };
 }
 
-// === 5. GABUNG MALAM ===
+// === 5. GABUNG MALAM - DIPERBAIKI v7: 500 JADI 430 HURUF = 70 TOKEN ===
 export function gabungMalam(semuaHariIni) {
   if (!semuaHariIni || semuaHariIni.length === 0) return null;
+  // Ambil isi, gabung, potong 430 huruf saja, supaya 70 token, sisa 100 untuk jawab
+  const gabung = semuaHariIni.map(s => s.isi || s.teks || "").filter(Boolean).join(' | ');
   return {
-    ringkasan: semuaHariIni.map(s => s.isi).join(' | ').slice(0, 500),
+    ringkasan: gabung.slice(0, 430),
     jumlah: semuaHariIni.length,
     waktu: Date.now()
   };
@@ -89,12 +93,13 @@ export function jalaninSOP(namaSOP, daftarSOP) {
   return sop.langkah;
 }
 
-// === 12. RINGKAS YANG LAMA ===
+// === 12. RINGKAS YANG LAMA - DIPERBAIKI v7: 500 JADI 430 HURUF ===
 export function potongUntukRingkasan(teksPanjang) {
-  if (teksPanjang.length <= 500) return [teksPanjang];
+  if (!teksPanjang) return [];
+  if (teksPanjang.length <= 430) return [teksPanjang];
   const potong = [];
-  for (let i = 0; i < teksPanjang.length; i += 500) {
-    potong.push(teksPanjang.slice(i, i + 500));
+  for (let i = 0; i < teksPanjang.length; i += 430) {
+    potong.push(teksPanjang.slice(i, i + 430));
   }
   return potong;
 }
