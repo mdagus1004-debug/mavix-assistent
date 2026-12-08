@@ -1,4 +1,4 @@
-// db-gabung.js - 1 DB, 2 Laci Pisah
+// db-mesin.js - 1 DB, 2 Laci Pisah
 // Laci 1: lemari + obrolan = Ingatan
 // Laci 2: jadwal = Kalender
 // Mesinnya 1, isinya pisah
