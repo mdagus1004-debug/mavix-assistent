@@ -1,7 +1,8 @@
-// db-mesin.js - v7 - 1 DB, 7 Kotak Pisah
+// db-mesin.js - v8 - 1 DB, 6 Kotak Pisah
 // Kotak lama 3: lemari + obrolan + jadwal
-// Kotak baru 4: ringkasan + tugas + profil + vektor_cache
-// BUDGET 300 TOKEN: konteks maks 200, sisa 100 untuk jawab Qwen
+// Kotak baru 3: ringkasan + tugas + profil
+// HAPUS v8: vektor_cache dihapus, vecDari hitung langsung
+// BUDGET 500 TOKEN: konteks maks 350, sisa 150 untuk jawab Qwen
 // lemari sekarang 6 laci: preferensi, hubungan, peristiwa, pengetahuan, instruksi, koreksi
 // identitas + orang pindah ke profil, supaya tidak duplikat
 
@@ -14,17 +15,16 @@ export function setEmbedding(fn) { fnEmbedding = fn; }
 export function bukaDB() {
   return new Promise((res, rej) => {
     if (db) { res(db); return; }
-    const req = indexedDB.open(DB_NAMA, 7);
+    const req = indexedDB.open(DB_NAMA, 8);
     req.onupgradeneeded = () => {
       const d = req.result;
       if (!d.objectStoreNames.contains("lemari")) d.createObjectStore("lemari", { keyPath: "laci" });
       if (!d.objectStoreNames.contains("obrolan")) d.createObjectStore("obrolan", { keyPath: "id", autoIncrement: true });
       if (!d.objectStoreNames.contains("jadwal")) d.createObjectStore("jadwal", { keyPath: "id", autoIncrement: true });
-      // BARU v7: 4 kotak baru, tidak hapus yang lama
       if (!d.objectStoreNames.contains("ringkasan")) d.createObjectStore("ringkasan", { keyPath: "id", autoIncrement: true });
       if (!d.objectStoreNames.contains("tugas")) d.createObjectStore("tugas", { keyPath: "id", autoIncrement: true });
       if (!d.objectStoreNames.contains("profil")) d.createObjectStore("profil", { keyPath: "laci" });
-      if (!d.objectStoreNames.contains("vektor_cache")) d.createObjectStore("vektor_cache", { keyPath: "teksBersih" });
+      if (d.objectStoreNames.contains("vektor_cache")) d.deleteObjectStore("vektor_cache");
     };
     req.onsuccess = () => { db = req.result; res(db); };
     req.onerror = () => rej(req.error);
@@ -36,52 +36,14 @@ export function teksBersih(teks) {
   return String(teks || "").toLowerCase().replace(/[.,!?;:"]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-// BARU v7: vecDari pakai cache, 0 token ke Qwen, bikin HP lebih cepat
+// BARU v8: vecDari tanpa cache, hitung langsung, 0 token ke Qwen
 export async function vecDari(teks) {
   if (!fnEmbedding) return null;
   const bersih = teksBersih(teks);
   if (!bersih) return null;
   try {
-    if (!db) await bukaDB();
-    // 1. Cek cache dulu
-    const dariCache = await new Promise((res) => {
-      try {
-        const tx = db.transaction("vektor_cache", "readonly");
-        const req = tx.objectStore("vektor_cache").get(bersih);
-        req.onsuccess = () => res(req.result || null);
-        req.onerror = () => res(null);
-      } catch (e) { res(null); }
-    });
-    // Kalau ada dan umur < 7 hari, pakai cache, tidak hitung lagi
-    if (dariCache && dariCache.vec && (Date.now() - dariCache.waktu) < 7 * 24 * 60 * 60 * 1000) {
-      return dariCache.vec;
-    }
-    // 2. Kalau tidak ada / sudah basi, hitung baru
     const v = await fnEmbedding(bersih);
     const vec = Array.isArray(v) ? v : (v && v.data ? Array.from(v.data) : null);
-    if (!vec) return null;
-    // 3. Simpan ke cache, maks 100, yang lama hapus otomatis
-    try {
-      const tx = db.transaction("vektor_cache", "readwrite");
-      tx.objectStore("vektor_cache").put({ teksBersih: bersih, vec, waktu: Date.now() });
-      tx.oncomplete = async () => {
-        try {
-          const semua = await new Promise((r) => {
-            const t2 = db.transaction("vektor_cache", "readonly");
-            const q = t2.objectStore("vektor_cache").getAll();
-            q.onsuccess = () => r(q.result || []);
-            q.onerror = () => r([]);
-          });
-          if (semua.length > 100) {
-            const urut = [...semua].sort((a, b) => a.waktu - b.waktu);
-            const hapus = urut.slice(0, semua.length - 100);
-            const tx2 = db.transaction("vektor_cache", "readwrite");
-            const store = tx2.objectStore("vektor_cache");
-            for (const h of hapus) store.delete(h.teksBersih);
-          }
-        } catch (e) {}
-      };
-    } catch (e) {}
     return vec;
   } catch (e) { return null; }
 }
@@ -97,7 +59,6 @@ export function cosine(a, b) {
 
 // ============ KOTAK 1 - LEMARI - 6 LACI SAJA ============
 export async function simpanLaci(laci, isi) {
-  // DIPERBAIKI v7: identitas + orang tidak simpan di lemari lagi, pindah ke profil
   if (laci === "identitas" || laci === "orang") {
     return await simpanProfil(laci, isi);
   }
@@ -118,7 +79,6 @@ export async function simpanLaci(laci, isi) {
 }
 
 export async function ambilCatatan(laci) {
-  // DIPERBAIKI v7: kalau cari identitas / orang, ambil dari profil
   if (laci === "identitas" || laci === "orang") {
     return await ambilProfil(laci);
   }
@@ -224,7 +184,7 @@ export async function simpanChat(teks, siapa) {
   return true;
 }
 
-// ============ BARU v7 - KOTAK 4 - RINGKASAN - 70 TOKEN ============
+// ============ KOTAK 4 - RINGKASAN - 70 TOKEN ============
 export async function simpanRingkasan(teksRingkasan) {
   if (!db) await bukaDB();
   const potong = String(teksRingkasan || "").slice(0, 430);
@@ -270,7 +230,7 @@ export async function ambilRingkasanTerakhir() {
   return semua[0].teks || "";
 }
 
-// ============ BARU v7 - KOTAK 5 - TUGAS - 20 TOKEN ============
+// ============ KOTAK 5 - TUGAS - 20 TOKEN ============
 export async function simpanTugas(data) {
   if (!db) await bukaDB();
   const kegiatan = data.kegiatan || data.teks || "tugas tanpa judul";
@@ -303,14 +263,12 @@ export async function hapusTugas(id) {
   });
 }
 
-// ============ BARU v7 - KOTAK 6 - PROFIL - 20 TOKEN ============
+// ============ KOTAK 6 - PROFIL - 20 TOKEN ============
 export async function simpanProfil(laci, isi) {
   if (!db) await bukaDB();
   const arr = Array.isArray(isi) ? isi : [isi];
-  // Profil maks 20 orang saja, yang lama hapus otomatis
   let simpanArr = arr;
   if (laci === "orang" && arr.length > 20) simpanArr = arr.slice(-20);
-  // identitas maks 1 saja, sekarang saja, supaya 20 token, tidak usah dulu
   if (laci === "identitas" && arr.length > 1) simpanArr = arr.slice(-1);
   const gabung = simpanArr.join(", ");
   const vec = await vecDari(gabung);
