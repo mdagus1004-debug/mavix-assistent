@@ -71,6 +71,7 @@ export async function otakKecil(teksAsli) {
     if (!hasilSapa.sisaPerintah) {
       jawabanTerakhir = jawabanSapa;
       await DB.simpanChat(teksAsli, "user");
+      await DB.simpanChat(jawabanSapa, "mavix");
       return { teks: jawabanSapa };
     }
     teksPerintah = hasilSapa.sisaPerintah;
@@ -108,7 +109,16 @@ export async function otakKecil(teksAsli) {
   jawabanAkhir = syaraf.janganUlang(jawabanAkhir, jawabanTerakhir);
   jawabanTerakhir = jawabanAkhir;
   await DB.simpanChat(teksAsli, "user");
+  await DB.simpanChat(jawabanAkhir, "mavix");
   return { teks: jawabanAkhir };
+}
+
+// Titip simpan jawaban Groq, biar otak depan tidak pegang DB langsung
+// Isinya sama dengan simpanChat, kotaknya sama obrolan
+export async function simpanJawabanGroq(teks) {
+  if (!teks) return false;
+  await DB.simpanChat(teks, "mavix");
+  return true;
 }
 
 // Cari di lemari + ringkasan + profil + tugas - BUDGET 500, KONTEKS 350 + JAWAB 150
