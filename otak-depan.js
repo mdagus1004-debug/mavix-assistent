@@ -1,15 +1,7 @@
-// OTAK DEPAN - MAVIX V4.6 - MANAJER PINTAR
-// FIX V4.6: LEMARI DULU, BARU KALENDER
-// - Bug V4.5: "catat nama saya hafiz" dikira jadwal, soalnya kalender ngecek kata "catat" doang
-// - Fix: bedahPerintah naik ke atas, kalau ketemu pola nama/suka/hobi, STOP, jangan ke kalender
-// - Kalender cuma jalan kalau ada tanggal + jam beneran, atau kata jadwal yang jelas
-// UPDATE: Kirim suaraAktif ke server, biar server tau lagi Verra / Mavix yang jawab
-
 window.MAVIX = window.MAVIX || {};
 window.MAVIX.sedangProses = false;
 window.MAVIX.bicaraOlehDepan = false;
 
-// PERBAIKAN: URL server baru, bukan robot-py lagi
 const URL_SERVER = "https://mavix-assistant.onrender.com";
 let idTanyaTerbaru = 0;
 let controllerAktif = null;
@@ -19,7 +11,6 @@ async function mulaiOtakDepan() {
   try {
     if (typeof ambilRingkasan === 'function') {
       ringkasanKepala = await ambilRingkasan();
-      console.log("Ringkasan awal:", ringkasanKepala);
     }
   } catch(e) {}
 }
@@ -38,50 +29,48 @@ async function ambilRiwayatUntukServer() {
   return [];
 }
 
-function apakahOmonganLemari(t) {
-  let s = t.toLowerCase();
-  if (s.includes("nama saya") || s.includes("namaku") || s.includes("nama aku") || s.includes("panggil aku") || s.includes("panggil saya")) return true;
-  if (s.includes("saya suka") || s.includes("aku suka") || s.includes("gue suka") || s.includes("gue demen") || s.includes("aku demen") || s.includes("gue doyan") || s.includes("aku doyan")) return true;
-  if (s.includes("hobi saya") || s.includes("hobiku") || s.includes("hobi aku")) return true;
-  if (s.includes("tinggal di")) return true;
-  if (s.includes("kerja saya") || s.includes("pekerjaan saya") || s.includes("saya kerja di") || s.includes("aku kerja di") || s.includes("gue kerja") || s.includes("kerjaan gue") || s.includes("kerjaan aku")) return true;
-  if (s.includes("saya sedang") || s.includes("saya merasa") || s.includes("saya lagi") || s.includes("aku lagi") || s.includes("aku sedang") || s.includes("aku merasa") || s.includes("gue lagi")) return true;
-  if (s.includes("catat nama") || s.includes("catat") && (s.includes("nama") || s.includes("suka") || s.includes("hobi"))) return true;
-  return false;
+async function ambilGabunganBuatOtakKecil() {
+  const hasil = [];
+  try {
+    if (typeof ambilSemuaBuatOtakKecil === 'function') {
+      const a = await ambilSemuaBuatOtakKecil();
+      if (a) hasil.push(...a);
+    }
+  } catch(e) {}
+  try {
+    if (typeof ambilSemuaJadwalBuatOtakKecil === 'function') {
+      const b = await ambilSemuaJadwalBuatOtakKecil();
+      if (b) hasil.push(...b);
+    }
+  } catch(e) {}
+  return hasil;
 }
 
-function apakahMungkinJadwal(t) {
-  let s = t.toLowerCase();
-  let adaKataJadwal = s.includes("catat") || s.includes("jadwal") || s.includes("ingatkan") || s.includes("ingetin") || s.includes("ingetkan") || s.includes("jadwalkan") || s.includes("buatkan jadwal") || s.includes("tambah jadwal");
-  if (!adaKataJadwal) return false;
-  if (apakahOmonganLemari(s)) return false;
-  return true;
+async function cariMaksudDepan(teks) {
+  try {
+    if (typeof embeddingTeks !== 'function') return null;
+    const vecTeks = await embeddingTeks(teks);
+    if (!vecTeks) return null;
+    const contoh = {
+      lemari: "nama saya budi saya suka kopi hobi saya mancing",
+      kalender: "catat besok jam 3 pergi ke mall jadwalkan ingatkan",
+      tanya: "apa itu kopi kenapa langit biru jelaskan"
+    };
+    let terbaik = { maksud: null, skor: 0 };
+    for (let k of Object.keys(contoh)) {
+      const v = await embeddingTeks(contoh[k]);
+      let dot = 0, na = 0, nb = 0;
+      const n = Math.min(vecTeks.length, v.length);
+      for (let i = 0; i < n; i++) { dot += vecTeks[i] * v[i]; na += vecTeks[i] * vecTeks[i]; nb += v[i] * v[i]; }
+      const s = dot / (Math.sqrt(na) * Math.sqrt(nb) + 1e-8);
+      if (s > terbaik.skor) terbaik = { maksud: k, skor: s };
+    }
+    if (terbaik.skor < 0.5) return null;
+    return terbaik.maksud;
+  } catch(e) { return null; }
 }
 
 window.MAVIX.tahanJadwal = null;
-
-async function tebakMaksudEdit(teksOmongan, jadwalLama){
-  try {
-    let res = await fetch(URL_SERVER + "/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        pesan: "Kamu adalah penerjemah edit jadwal. Jadwal lama: tanggal " + jadwalLama.tanggal + " " + (jadwalLama.bulanNama || jadwalLama.bulan) + " " + jadwalLama.tahun + " jam " + jadwalLama.jam + ":" + jadwalLama.menit + " kegiatan " + (jadwalLama.kegiatan || jadwalLama.judul) + ". User bilang: '" + teksOmongan + "'. Balas HANYA dalam format JSON seperti ini, tanpa kata lain: {\"tanggal\": 24, \"bulan\": 12, \"tahun\": 2026, \"jam\": \"10\", \"menit\": \"00\", \"kegiatan\": \"pergi ke mall\", \"hapus\": false, \"batal\": false}. Kalau user bilang hapus, isi hapus true. Kalau user bilang batal, isi batal true. Kalau ada yang gak disebut user, isi pakai jadwal lama. Tanggal/bulan/tahun pakai angka. Jam/menit pakai string 2 digit.",
-        riwayat: [],
-        ringkasan: ""
-      })
-    });
-    if(!res.ok) return null;
-    let data = await res.json();
-    let jawaban = (data.jawaban || data.reply || data.respon || "").toString().trim();
-    console.log("AI TEBAK EDIT:", jawaban);
-    let m = jawaban.match(/\{.*\}/s);
-    if(!m) return null;
-    let hasil = JSON.parse(m[0]);
-    if(!hasil || typeof hasil !== "object") return null;
-    return hasil;
-  } catch(e) { console.log("tebakMaksudEdit error:", e); return null; }
-}
 
 window.MAVIX.laporTahanJadwal = function(id, tipe, el){
   window.MAVIX.tahanJadwal = { id: id, tipe: tipe, el: el, sudahMasuk: true };
@@ -93,7 +82,6 @@ window.MAVIX.laporTahanJadwal = function(id, tipe, el){
     else { banner.innerHTML = "🔵 LAGI DITAHAN - EDIT<br><span style='font-size:14px; font-weight:normal;'>Ngomong bebas: <b>jadiin besok pagi</b> / <b>mundurin sejam</b> / <b>ganti ke mall</b> / <b>majuin ke tanggal 24</b> terus lepas</span>"; banner.style.background = "#ddeeff"; }
     banner.style.display = "block";
   }
-  console.log("MANAJER: lagi nahan jadwal", id, tipe);
 };
 
 window.MAVIX.laporLepasJadwal = async function(id, tipe, el){
@@ -104,7 +92,6 @@ window.MAVIX.laporLepasJadwal = async function(id, tipe, el){
   window.MAVIX.tahanJadwal = null;
   if(!tahan || !tahan.sudahMasuk) return;
   let teks = (window.MAVIX.teksTerakhirDidengar || "").toLowerCase().trim();
-  console.log("MANAJER PINTAR denger pas tahan:", teks, "tipe:", tipe, "id:", id);
   if(!teks){
     if(typeof bicara === "function") await bicara("Gak kedengeran Bos, coba tahan lagi terus ngomong.");
     return;
@@ -127,25 +114,6 @@ window.MAVIX.laporLepasJadwal = async function(id, tipe, el){
       if(typeof bicara === "function") await bicara("Siap Bos, batal edit.");
       return;
     }
-    let semua = [];
-    if(typeof ambilSemuaJadwal === "function") semua = await ambilSemuaJadwal();
-    let lama = semua.find(j => j.id === Number(id));
-    if(!lama){
-      if(typeof bicara === "function") await bicara("Jadwalnya gak ketemu Bos.");
-      return;
-    }
-    let hasilAI = await tebakMaksudEdit(teks, lama);
-    if(hasilAI && !hasilAI.batal){
-      if(hasilAI.hapus){
-        if(typeof hapusJadwal === "function") await hapusJadwal(id);
-        if(typeof bicara === "function") await bicara("Siap Bos, sudah dihapus.");
-        return;
-      }
-      if(typeof hapusJadwal === "function") await hapusJadwal(id);
-      if(typeof simpanJadwal === "function") await simpanJadwal({ perintah:"catat", tanggal: Number(hasilAI.tanggal) || lama.tanggal, bulan: Number(hasilAI.bulan) || lama.bulan, tahun: Number(hasilAI.tahun) || lama.tahun, jam: String(hasilAI.jam || lama.jam).padStart(2,"0"), menit: String(hasilAI.menit || lama.menit).padStart(2,"0"), detik:"00", kegiatan: hasilAI.kegiatan || lama.kegiatan || lama.judul });
-      if(typeof bicara === "function") await bicara("Siap Bos, sudah diubah jadi " + (hasilAI.tanggal || lama.tanggal) + " " + DAFTAR_BULAN_NAMA[Number(hasilAI.bulan) || lama.bulan] + " jam " + String(hasilAI.jam || lama.jam).padStart(2,"0") + ":" + String(hasilAI.menit || lama.menit).padStart(2,"0") + " " + (hasilAI.kegiatan || lama.kegiatan || lama.judul));
-      return;
-    }
     if(typeof editJadwalDariOmongan === "function"){
       let hasilLama = await editJadwalDariOmongan(id, teks);
       if(hasilLama){
@@ -163,7 +131,6 @@ async function tanyaKeMAVIX(teksBos) {
   const teks = String(teksBos).trim();
   if (!teks) return "";
   if (window.MAVIX.tahanJadwal && window.MAVIX.tahanJadwal.sudahMasuk) {
-    console.log("MANAJER: lagi nahan jadwal, chat biasa ditahan dulu:", teks);
     return "";
   }
   idTanyaTerbaru++;
@@ -176,7 +143,7 @@ async function tanyaKeMAVIX(teksBos) {
   const bicaraSekali = async (j) => {
     if (!masihTerbaru()) return;
     if (!j) return;
-    let teksSuara = typeof j === 'string' ? j : j.teks || "";
+    let teksSuara = typeof j === 'string' ? j : j.teks || j.tanyaBalik || "";
     let gambar = typeof j === 'object' ? j.gambar : null;
     if (gambar && typeof tampilkanGambar === 'function') tampilkanGambar(gambar);
     if (!teksSuara) return;
@@ -186,52 +153,40 @@ async function tanyaKeMAVIX(teksBos) {
     if (typeof simpanChat === 'function') await simpanChat(teks, "user");
     if (!masihTerbaru()) return "";
 
-    if (typeof perintahLemariViaChat === 'function') {
-      try {
-        const jawabLemari = await perintahLemariViaChat(teks);
-        if (!masihTerbaru()) return "";
-        if (jawabLemari) {
-          if (typeof simpanChat === 'function') await simpanChat(jawabLemari, "mavix");
-          try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
-          await bicaraSekali(jawabLemari);
-          return jawabLemari;
-        }
-      } catch(e) { console.log("lemari error:", e); }
+    const maksud = await cariMaksudDepan(teks);
+    const tKecil = teks.toLowerCase();
+
+    if (maksud === "lemari" || tKecil.includes("tadi saya bilang") === false && tKecil.includes("tadi aku bilang") === false) {
+      if (typeof perintahLemariViaChat === 'function') {
+        try {
+          const jawabLemari = await perintahLemariViaChat(teks);
+          if (!masihTerbaru()) return "";
+          if (jawabLemari) {
+            if (typeof simpanChat === 'function') await simpanChat(jawabLemari, "mavix");
+            try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
+            await bicaraSekali(jawabLemari);
+            return jawabLemari;
+          }
+        } catch(e) { console.log("lemari error:", e); }
+      }
     }
 
-    const tKecil = teks.toLowerCase();
-    let iniLemari = apakahOmonganLemari(tKecil);
     if (typeof bedahPerintah === 'function' && !tKecil.includes("tadi saya bilang") && !tKecil.includes("tadi aku bilang") && !tKecil.includes("tadi gue bilang")) {
       try { await bedahPerintah(teks); } catch(e) {}
       try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
     }
     if (!masihTerbaru()) return "";
-    if (iniLemari) {
+
+    if (maksud === "lemari") {
       let konfirmasi = "Siap Bos, sudah saya ingat.";
-      if (tKecil.includes("nama saya") || tKecil.includes("namaku") || tKecil.includes("nama aku") || tKecil.includes("panggil")) {
-        let namaBaru = teks.replace(/.*nama saya (adalah )?/i, "").replace(/.*namaku /i, "").replace(/.*nama aku /i, "").replace(/.*panggil (aku|saya|gue) /i, "").trim();
-        if (namaBaru) konfirmasi = "Siap Bos " + namaBaru + ", sudah saya ingat namanya.";
-        else konfirmasi = "Siap Bos, namanya sudah saya ingat.";
-      } else if (tKecil.includes("suka") || tKecil.includes("demen") || tKecil.includes("doyan")) {
-        konfirmasi = "Siap Bos, sudah saya ingat kesukaan Bos.";
-      } else if (tKecil.includes("hobi")) {
-        konfirmasi = "Siap Bos, hobinya sudah saya ingat.";
-      } else if (tKecil.includes("tinggal di")) {
-        konfirmasi = "Siap Bos, kotanya sudah saya ingat.";
-      } else if (tKecil.includes("kerja") || tKecil.includes("pekerjaan")) {
-        konfirmasi = "Siap Bos, pekerjaannya sudah saya ingat.";
-      }
-      console.log("V4.6: Ini LEMARI, stop di sini, gak ke kalender. Teks:", teks);
       if (typeof simpanChat === 'function') await simpanChat(konfirmasi, "mavix");
       await bicaraSekali(konfirmasi);
       return konfirmasi;
     }
 
-    if (typeof perintahKalenderViaChat === 'function' && apakahMungkinJadwal(tKecil)) {
+    if (typeof perintahKalenderViaChat === 'function' && (maksud === "kalender" || maksud === null)) {
       try {
-        console.log("CEK KALENDER:", teks);
         const jawabKalender = await perintahKalenderViaChat(teks);
-        console.log("HASIL KALENDER:", jawabKalender);
         if (!masihTerbaru()) return "";
         if (jawabKalender) {
           if (typeof simpanChat === 'function') await simpanChat(jawabKalender, "mavix");
@@ -239,22 +194,28 @@ async function tanyaKeMAVIX(teksBos) {
           return jawabKalender;
         }
       } catch(e) { console.log("kalender error:", e); }
-    } else {
-      console.log("V4.6: Skip kalender, bukan jadwal. Teks:", teks);
     }
 
     if (!masihTerbaru()) return "";
-    if (typeof fikirKecil === 'function') {
+    if (typeof otakKecil === 'function') {
       window.MAVIX.bicaraOlehDepan = true;
       let jawabKecil = null;
-      try { jawabKecil = await fikirKecil(teks); } finally { window.MAVIX.bicaraOlehDepan = false; }
+      try { jawabKecil = await otakKecil(teks, ambilGabunganBuatOtakKecil); } finally { window.MAVIX.bicaraOlehDepan = false; }
       if (!masihTerbaru()) return "";
-      if (jawabKecil) {
-        if (typeof simpanChat === 'function') await simpanChat(typeof jawabKecil === 'string' ? jawabKecil : jawabKecil.teks, "mavix");
-        await bicaraSekali(jawabKecil);
-        return typeof jawabKecil === 'string' ? jawabKecil : jawabKecil.teks;
+      if (jawabKecil && !jawabKecil.tanyaBalik) {
+        const teksJawab = typeof jawabKecil === 'string' ? jawabKecil : jawabKecil.teks;
+        if (teksJawab) {
+          if (typeof simpanChat === 'function') await simpanChat(teksJawab, "mavix");
+          await bicaraSekali(teksJawab);
+          return teksJawab;
+        }
+      }
+      if (jawabKecil && jawabKecil.tanyaBalik) {
+        await bicaraSekali(jawabKecil.tanyaBalik);
+        return jawabKecil.tanyaBalik;
       }
     }
+
     const riwayat = await ambilRiwayatUntukServer();
     if (!masihTerbaru()) return "";
     const riwayatPendek = riwayat.slice(-2);
