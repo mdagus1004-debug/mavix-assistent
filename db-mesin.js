@@ -2,6 +2,7 @@
 // Laci 1: lemari + obrolan = Ingatan
 // Laci 2: jadwal = Kalender
 // Mesinnya 1, isinya pisah
+// BUDGET 300 TOKEN: obrolan mentah maks 20, masuk 1 keluar 1, supaya Qwen tidak baca 1000 obrolan
 
 const DB_NAMA = "OtakKecilCS";
 let db = null;
@@ -132,14 +133,40 @@ export async function hapusJadwal(id) {
   });
 }
 
-// ============ OBROLAN - tetap pisah ============
+// ============ OBROLAN - tetap pisah - FIFO 20 ============
 export async function simpanChat(teks, siapa) {
   if (!db) await bukaDB();
   const vec = await vecDari(teks);
-  return new Promise((res) => {
+  const simpanOk = await new Promise((res) => {
     const tx = db.transaction("obrolan", "readwrite");
     tx.objectStore("obrolan").add({ teks, teksBersih: teksBersih(teks), siapa, waktu: Date.now(), vec, skor: 0, sumber: "obrolan", ringkasan: teks.slice(0, 120), topik: "catatan_mentah" });
     tx.oncomplete = () => res(true);
     tx.onerror = () => res(false);
   });
+  if (!simpanOk) return false;
+  // DIPERBAIKI: FIFO 20 - masuk 1, keluar 1 yang paling lama, supaya tidak jadi 1000
+  // Supaya Qwen tidak baca 1000 obrolan, dan HP tidak penuh
+  try {
+    const semua = await new Promise((res) => {
+      const tx = db.transaction("obrolan", "readonly");
+      const req = tx.objectStore("obrolan").getAll();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => res([]);
+    });
+    if (semua.length > 20) {
+      // Urut dari yang paling lama dulu, hapus kelebihannya
+      const urutLama = [...semua].sort((a, b) => (a.waktu || a.id || 0) - (b.waktu || b.id || 0));
+      const hapus = urutLama.slice(0, semua.length - 20);
+      await new Promise((res) => {
+        const tx = db.transaction("obrolan", "readwrite");
+        const store = tx.objectStore("obrolan");
+        for (const h of hapus) {
+          if (h.id !== undefined) store.delete(h.id);
+        }
+        tx.oncomplete = () => res(true);
+        tx.onerror = () => res(true);
+      });
+    }
+  } catch (e) { }
+  return true;
 }
