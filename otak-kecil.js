@@ -1,73 +1,122 @@
+// otak-kecil.js - MANAJER OFFLINE
+// Dia yang pegang kunci DB, dia yang manggil Sapaan / Syaraf / Ingatan / Kalender
+
+import * as DB from './db-mesin.js';
+import { otakSapaan } from './sapaan.js';
+import * as syaraf from './syaraf.js';
 import { pipeline } from '@xenova/transformers';
 
 let EMBEDDER = null;
-let RERANKER = null;
 let QWEN = null;
+let jawabanTerakhir = "";
 
-export async function loadOtakKecil() {
+async function loadMesin() {
   if (EMBEDDER) return true;
   EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small');
-  RERANKER = await pipeline('text-classification', 'Xenova/ms-marco-MiniLM-L-6-v2');
   QWEN = await pipeline('text-generation', 'Xenova/Qwen2.5-0.5B-Instruct');
+  DB.setEmbedding(async (teks) => {
+    const out = await EMBEDDER(teks, { pooling: 'mean', normalize: true });
+    return Array.from(out.data);
+  });
   return true;
 }
 
-export async function embeddingTeks(teks) {
-  if (!EMBEDDER) await loadOtakKecil();
-  const out = await EMBEDDER(teks, { pooling: 'mean', normalize: true });
-  return Array.from(out.data);
+export async function otakKecil(teksAsli) {
+  if (!teksAsli) return null;
+  await loadMesin();
+
+  const teks = teksAsli.toLowerCase().trim();
+
+  // 1. SYARAF CEK PRIVASI DULU - sebelum mikir apa-apa
+  const cekPriv = syaraf.cekPrivasi({ isi: teks });
+  if (!cekPriv.boleh) {
+    return { teks: "Itu sensitif Bos, aku tahan dulu." };
+  }
+
+  // 2. EMBEDDING 1X - hasilnya dibagi ke semua
+  const vec = await DB.vecDari(teks);
+
+  // 3. SAPAAN - Otak Kecil yang panggil, bukan Sapaan yang di depan
+  const hasilSapa = otakSapaan(teksAsli);
+  let teksPerintah = teksAsli;
+  let jawabanSapa = "";
+
+  if (hasilSapa && hasilSapa.isSapaan) {
+    jawabanSapa = hasilSapa.teks;
+    // Kalau cuma sapaan doang, langsung jawab, gak usah cari ingatan
+    if (!hasilSapa.sisaPerintah) {
+      jawabanTerakhir = jawabanSapa;
+      return { teks: jawabanSapa };
+    }
+    // Kalau ada sisa perintah, sisa itu yang diproses ke bawah
+    teksPerintah = hasilSapa.sisaPerintah;
+  }
+
+  // 4. MANAJER BAGI KERJA - Ingatan atau Kalender?
+  // Kita cek dulu: ini soal jadwal atau soal ingatan?
+  // Caranya: cari di 2 laci, yang skornya lebih tinggi yang menang
+  const semuaLaci = await DB.ambilSemuaLaci();
+  const semuaJadwal = await DB.ambilSemuaJadwal();
+
+  let skorIngatan = 0;
+  let skorJadwal = 0;
+
+  for (const l of semuaLaci) {
+    if (!l.vec) continue;
+    const s = DB.cosine(vec, l.vec);
+    if (s > skorIngatan) skorIngatan = s;
+  }
+  for (const j of semuaJadwal) {
+    if (!j.vec) continue;
+    const s = DB.cosine(vec, j.vec);
+    if (s > skorJadwal) skorJadwal = s;
+  }
+
+  let hasilKerja = "";
+
+  // Kalau kata jadwalnya kuat: "besok", "jam", "tanggal", "ingatkan"
+  const adaKataJadwal = teks.includes("besok") || teks.includes("lusa") || teks.includes("jam") || teks.includes("ingatkan") || teks.includes("jadwal") || teks.includes("tanggal");
+  
+  if (adaKataJadwal || skorJadwal > skorIngatan) {
+    // PANGGIL KALENDER - tapi lewat fungsi kalender yang lama, nanti kita sambungin
+    hasilKerja = "Ini jadwal Bos, nanti kita sambungin fungsi kalender ke sini.";
+  } else {
+    // PANGGIL INGATAN - cari di lemari
+    hasilKerja = await cariDiLemari(teks, vec);
+  }
+
+  if (!hasilKerja) {
+    return { tanyaBalik: "Maksud Bos yang mana?" };
+  }
+
+  // 5. SYARAF JAGAIN JAWABAN - di akhir, sebelum ke Mulut
+  let jawabanAkhir = jawabanSapa ? jawabanSapa + " " + hasilKerja : hasilKerja;
+  jawabanAkhir = syaraf.potongAlasan(jawabanAkhir);
+  jawabanAkhir = syaraf.janganUlang(jawabanAkhir, jawabanTerakhir);
+  jawabanTerakhir = jawabanAkhir;
+
+  // 6. SIMPAN CHAT - biar Otak Kecil inget obrolan ini
+  await DB.simpanChat(teksAsli, "user");
+
+  return { teks: jawabanAkhir };
 }
 
-function cosine(a, b) {
-  if (!a || !b) return 0;
-  let dot = 0, na = 0, nb = 0;
-  const n = Math.min(a.length, b.length);
-  for (let i = 0; i < n; i++) { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
-  return dot / (Math.sqrt(na) * Math.sqrt(nb) + 1e-8);
-}
-
-export async function otakKecil(teks, ambilDariLemari) {
-  if (!teks) return null;
-  if (!EMBEDDER) await loadOtakKecil();
-
-  const vec = await embeddingTeks(teks);
-  const semua = await ambilDariLemari();
-  if (!semua || semua.length === 0) return null;
-
-  const scored = semua.map(item => ({
-    ...item,
-    skor: item.vec ? cosine(vec, item.vec) : 0
-  })).sort((a, b) => b.skor - a.skor).slice(0, 5);
-
-  if (!scored.length || scored[0].skor < 0.3) {
-    return { tanyaBalik: 'Maksud Bos yang mana?' };
+async function cariDiLemari(teks, vec) {
+  const semuaLaci = await DB.ambilSemuaLaci();
+  if (!semuaLaci.length) return null;
+  
+  let terbaik = null;
+  let skorTerbaik = 0;
+  for (const l of semuaLaci) {
+    if (!l.vec) continue;
+    const s = DB.cosine(vec, l.vec);
+    if (s > skorTerbaik) { skorTerbaik = s; terbaik = l; }
   }
-
-  const top2 = [];
-  for (const s of scored) {
-    const r = await RERANKER(teks + ' [SEP] ' + (s.ringkasan || s.isi));
-    const skorRerank = Array.isArray(r) ? (r[0].score || 0) : 0;
-    top2.push({ ...s, skorRerank });
-  }
-  top2.sort((a, b) => b.skorRerank - a.skorRerank);
-  const pilih2 = top2.slice(0, 2);
-
-  if (pilih2[0].skorRerank < 0.35) {
-    return { tanyaBalik: 'Maksud Bos yang mana?' };
-  }
-
-  const konteks = pilih2.map(p => '[' + (p.sumber || '') + ' | ' + (p.topik || '') + '] ' + (p.ringkasan || p.isi)).join('\n');
-  const prompt = `Kamu Mavix. Jawab dari ingatan ini saja, jangan ngarang. Kata simpel, kasih info utuh, jangan dipotong. Kalau ada deadline / janji, sebut dulu. Kasih alasan kalau perlu.\nIngatan:\n${konteks}\nBos: ${teks}\nMavix:`;
-  const out = await QWEN(prompt, { max_new_tokens: 300, temperature: 0.3 });
+  if (!terbaik || skorTerbaik < 0.3) return null;
+  
+  const konteks = terbaik.ringkasan || terbaik.isi.join(", ");
+  const prompt = `Kamu Mavix. Jawab dari ingatan ini saja, jangan ngarang.\nIngatan: ${konteks}\nBos: ${teks}\nMavix:`;
+  const out = await QWEN(prompt, { max_new_tokens: 100, temperature: 0.3 });
   let jawaban = out[0].generated_text.replace(prompt, '').trim();
-
-  if (!jawaban) return null;
-  const j = jawaban.toLowerCase();
-  const b = pilih2.map(p => (p.ringkasan || p.isi)).join(' ').toLowerCase();
-  const kataPenting = j.split(' ').filter(w => w.length > 4).slice(0, 3);
-  if (!kataPenting.some(k => b.includes(k))) return null;
-
-  if (j.includes('password') || j.includes('rahasia') || j.includes('pin') || j.includes('rekening')) return null;
-
-  return jawaban;
+  return jawaban || null;
 }
