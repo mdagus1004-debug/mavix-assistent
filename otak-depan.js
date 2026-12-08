@@ -1,3 +1,8 @@
+// otak-depan.js - FINAL SESUAI DISKUSI
+// Catatan: 1. Otak depan TIDAK simpanChat, hanya otak kecil yang simpan
+// 2. Otak depan hanya ke Groq kalau otak kecil tidak bisa jawab, max 100/hari
+// 3. Bawa ke Groq: 6 obrolan + 2 ringkasan (ngobrol + fakta penting) ~2000 token/tanya
+
 window.MAVIX = window.MAVIX || {};
 window.MAVIX.sedangProses = false;
 window.MAVIX.bicaraOlehDepan = false;
@@ -6,6 +11,7 @@ const URL_SERVER = "https://mavix-assistant.onrender.com";
 let idTanyaTerbaru = 0;
 let controllerAktif = null;
 let ringkasanKepala = "";
+let ringkasanFakta = "";
 
 async function mulaiOtakDepan() {
   try {
@@ -13,17 +19,28 @@ async function mulaiOtakDepan() {
       ringkasanKepala = await ambilRingkasan();
     }
   } catch(e) {}
+  try {
+    // Ringkasan ke-2: fakta penting dari lemari/profil, bukan ringkasan ngobrol
+    if (typeof ambilRingkasanFakta === 'function') {
+      ringkasanFakta = await ambilRingkasanFakta();
+    } else if (typeof ambilProfil === 'function') {
+      const p = await ambilProfil("identitas");
+      if (p && p.length) ringkasanFakta = p.join(", ");
+    }
+  } catch(e) {}
 }
 
 async function ambilRiwayatUntukServer() {
   try {
     if (typeof ambilLimaTerakhir === 'function') {
+      // Tetap ambil dari fungsi lama, tapi kita ambil 6 di bawah via slice
       const lima = await ambilLimaTerakhir();
       return lima.map(c => ({ siapa: c.siapa, teks: c.teks }));
     }
     if (typeof ambilSemuaObrolan === 'function') {
       const semua = await ambilSemuaObrolan();
-      return semua.slice(-5).map(c => ({ siapa: c.siapa, teks: c.teks }));
+      // UBAH: dari -5 jadi -6, sesuai catatan 6 obrolan
+      return semua.slice(-6).map(c => ({ siapa: c.siapa, teks: c.teks }));
     }
   } catch(e) {}
   return [];
@@ -150,7 +167,7 @@ async function tanyaKeMAVIX(teksBos) {
     if (typeof bicara === 'function') await bicara(teksSuara);
   };
   try {
-    if (typeof simpanChat === 'function') await simpanChat(teks, "user");
+    // DIHAPUS: simpanChat(teks, "user") - biar otak kecil saja yang simpan
     if (!masihTerbaru()) return "";
 
     const maksud = await cariMaksudDepan(teks);
@@ -162,8 +179,9 @@ async function tanyaKeMAVIX(teksBos) {
           const jawabLemari = await perintahLemariViaChat(teks);
           if (!masihTerbaru()) return "";
           if (jawabLemari) {
-            if (typeof simpanChat === 'function') await simpanChat(jawabLemari, "mavix");
+            // DIHAPUS: simpanChat(jawabLemari, "mavix")
             try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
+            try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
             await bicaraSekali(jawabLemari);
             return jawabLemari;
           }
@@ -174,12 +192,13 @@ async function tanyaKeMAVIX(teksBos) {
     if (typeof bedahPerintah === 'function' && !tKecil.includes("tadi saya bilang") && !tKecil.includes("tadi aku bilang") && !tKecil.includes("tadi gue bilang")) {
       try { await bedahPerintah(teks); } catch(e) {}
       try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
+      try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
     }
     if (!masihTerbaru()) return "";
 
     if (maksud === "lemari") {
       let konfirmasi = "Siap Bos, sudah saya ingat.";
-      if (typeof simpanChat === 'function') await simpanChat(konfirmasi, "mavix");
+      // DIHAPUS: simpanChat(konfirmasi, "mavix")
       await bicaraSekali(konfirmasi);
       return konfirmasi;
     }
@@ -189,7 +208,7 @@ async function tanyaKeMAVIX(teksBos) {
         const jawabKalender = await perintahKalenderViaChat(teks);
         if (!masihTerbaru()) return "";
         if (jawabKalender) {
-          if (typeof simpanChat === 'function') await simpanChat(jawabKalender, "mavix");
+          // DIHAPUS: simpanChat(jawabKalender, "mavix")
           await bicaraSekali(jawabKalender);
           return jawabKalender;
         }
@@ -205,7 +224,7 @@ async function tanyaKeMAVIX(teksBos) {
       if (jawabKecil && !jawabKecil.tanyaBalik) {
         const teksJawab = typeof jawabKecil === 'string' ? jawabKecil : jawabKecil.teks;
         if (teksJawab) {
-          if (typeof simpanChat === 'function') await simpanChat(teksJawab, "mavix");
+          // DIHAPUS: simpanChat(teksJawab, "mavix") - otak kecil sudah simpan di dalamnya
           await bicaraSekali(teksJawab);
           return teksJawab;
         }
@@ -218,13 +237,15 @@ async function tanyaKeMAVIX(teksBos) {
 
     const riwayat = await ambilRiwayatUntukServer();
     if (!masihTerbaru()) return "";
-    const riwayatPendek = riwayat.slice(-2);
+    // UBAH: dari slice(-2) jadi slice(-6) - 6 obrolan ke Groq
+    const riwayatPendek = riwayat.slice(-6);
     const timerTimeout = setTimeout(() => { try { controllerSaya.abort(); } catch(e) {} }, 25000);
     try {
       const res = await fetch(URL_SERVER + "/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, suara: window.MAVIX.suaraAktif || "verra" }),
+        // UBAH: kirim 2 ringkasan, bukan 1 lagi
+        body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, ringkasanFakta: ringkasanFakta, suara: window.MAVIX.suaraAktif || "verra" }),
         signal: controllerSaya.signal
       });
       if (!masihTerbaru()) return "";
@@ -233,7 +254,8 @@ async function tanyaKeMAVIX(teksBos) {
       const jawaban = (data.jawaban || data.reply || data.respon || "").toString().trim();
       if (!jawaban) throw new Error("Jawaban kosong");
       try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
-      if (typeof simpanChat === 'function') await simpanChat(jawaban, "mavix");
+      try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
+      // DIHAPUS: simpanChat(jawaban, "mavix")
       await bicaraSekali(jawaban);
       return jawaban;
     } finally {
@@ -244,7 +266,7 @@ async function tanyaKeMAVIX(teksBos) {
     console.log("otak-depan error:", e);
     if (!masihTerbaru()) return "";
     const fallback = "Maaf Bos, saya lagi agak susah mikir. Coba ulangi ya Bos.";
-    try { if (typeof simpanChat === 'function') await simpanChat(fallback, "mavix"); } catch(_e) {}
+    // DIHAPUS: simpanChat(fallback, "mavix")
     await bicaraSekali(fallback);
     return fallback;
   } finally {
