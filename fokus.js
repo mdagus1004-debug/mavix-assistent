@@ -1,4 +1,4 @@
-// fokus.js - TUKANG KUNCI + LEMPAR - SATU JALAN
+// fokus.js - TUKANG KUNCI + LEMPAR - SATU JALAN - VERSI WINDOW
 // Patokan: Router harus satu jalan keluar masuk dari sini.
 // Alur: Telinga -> Router -> Fokus -> Router -> Otak Kecil / Otak Depan -> Router -> Fokus -> Router -> Mulut
 // Fokus TIDAK mikir, TIDAK jawab sendiri. Dia cuma kunci + lempar ke sumber.
@@ -7,15 +7,12 @@
 // Kelompok 2 - 7 Live
 // Semua sumber cuma URL, tidak pakai ID, tidak pakai key,
 // kecuali yang memang punya Bos sendiri macam jadwal / lemari.
-// File ini MODULE
 
-let kunciSekarang = null; // null = normal, ada isi = terkunci di 1 pintu
+window.MAVIX = window.MAVIX || {};
 
-// ================= PINTU KAKU =================
-// Harus kata baku, tidak boleh nebak.
-// Kata buka, Embedder tidak ikut campur.
+let kunciSekarang = null;
+
 const DAFTAR_PINTU = {
-  // Kelompok 1 - 17 Pengetahuan + Jadwal
   "buka wikipedia": "wikipedia",
   "buka wikidata": "wikidata",
   "buka wiktionary": "wiktionary",
@@ -35,7 +32,6 @@ const DAFTAR_PINTU = {
   "buka gbif": "gbif",
   "buka wikivoyage": "wikivoyage",
   "buka jadwal": "jadwal",
-  // Kelompok 2 - 7 Live
   "buka berita": "berita",
   "buka bmkg": "bmkg",
   "buka open-meteo": "open-meteo",
@@ -45,7 +41,6 @@ const DAFTAR_PINTU = {
   "buka eonet": "eonet",
 };
 
-// Pintu keluar, kaku, cuma 1 saja
 const DAFTAR_KELUAR = ["balik normal"];
 
 const NAMA_PINTU = {
@@ -75,11 +70,6 @@ const NAMA_PINTU = {
   "eonet": "EONET",
 };
 
-// ================= AMBIL DARI SUMBER - CUMA URL =================
-// Di dalam bebas, boleh embedder bantu cari arah pertanyaan.
-// Di sini teks Bos jadi kata kunci untuk URL sumbernya.
-// Kalau URL macet, balik "[Nama] terkendala."
-// Kalau tidak ketemu, balik "" saja, nanti cekFokus yang tukar jadi "Di [Nama] tidak ketemu..."
 async function ambilDariSumber(pintu, teks) {
   const kataKunci = encodeURIComponent(teks);
   const nama = NAMA_PINTU[pintu] || pintu;
@@ -204,7 +194,6 @@ async function ambilDariSumber(pintu, teks) {
       if (data.extract) return data.extract;
       return "";
     }
-    // Berita: ada URLnya, gratis, tidak usah ke Otak Depan
     if (pintu === "berita") {
       const jawab = await fetch(`https://news.google.com/rss/search?q=${kataKunci}&hl=id&gl=ID&ceid=ID:id`);
       if (!jawab.ok) return `${nama} terkendala.`;
@@ -222,7 +211,6 @@ async function ambilDariSumber(pintu, teks) {
       return "";
     }
     if (pintu === "open-meteo") {
-      // Indonesia, Jakarta, Bahasa Indonesia
       const jawab = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=-6.2&longitude=106.84&current=temperature_2m,weather_code&timezone=Asia%2FJakarta`);
       if (!jawab.ok) return `${nama} terkendala.`;
       const data = await jawab.json();
@@ -244,7 +232,6 @@ async function ambilDariSumber(pintu, teks) {
       if (data.rates) return `Kurs USD sekarang: IDR ${data.rates.IDR}, MYR ${data.rates.MYR}, SGD ${data.rates.SGD}`;
       return "";
     }
-    // Pesawat: ada URLnya, gratis, tidak usah ke Otak Depan
     if (pintu === "pesawat") {
       const jawab = await fetch(`https://opensky-network.org/api/states/all`);
       if (!jawab.ok) return `${nama} terkendala.`;
@@ -268,29 +255,22 @@ async function ambilDariSumber(pintu, teks) {
   return "";
 }
 
-// ================= FUNGSI UTAMA - SATU JALAN =================
-// Dipanggil Router paling pertama, dan Router balik lewat sini juga.
-// Wajib balik ke Router, ada atau tidak ada, tidak boleh diam.
 async function cekFokus(teksAsli) {
   if (!teksAsli) return null;
   const teks = String(teksAsli).trim();
   if (!teks) return null;
   const teksKecil = teks.toLowerCase().trim();
 
-  // 1. Pintu keluar - kaku, cuma "balik normal"
   if (DAFTAR_KELUAR.includes(teksKecil)) {
     kunciSekarang = null;
     return { teks: `Balik normal.`, fokus: null };
   }
 
-  // 2. Pintu masuk / pindah - kaku, langsung pindah, tidak perlu keluar dulu
   if (DAFTAR_PINTU[teksKecil]) {
     kunciSekarang = DAFTAR_PINTU[teksKecil];
     return { teks: `${NAMA_PINTU[kunciSekarang]} terbuka.`, fokus: kunciSekarang };
   }
 
-  // 2b. Kalau Bos bilang "buka ..." tapi belakangnya bukan nama pintu
-  // Ini perintah pindah yang gagal, bukan cari kata. Jangan dicari, jangan lepas kunci.
   if (teksKecil.startsWith("buka ")) {
     const kataPintu = teksKecil.slice(5).trim();
     if (kunciSekarang) {
@@ -299,27 +279,17 @@ async function cekFokus(teksAsli) {
     return { teks: `Tidak ada pintu '${kataPintu}', Bos.`, fokus: null };
   }
 
-  // 3. Kalau sudah terkunci, kunci terus, tidak keluar sendiri, tidak lari ke mana-mana lagi
   if (kunciSekarang) {
-    // Cuma Jadwal saja yang minta Router lempar ke Otak Depan.
-    // Sebab Jadwal tidak ada URL luar, itu punya Bos sendiri.
-    // Berita dan Pesawat ada URLnya, jadi sudah diambil di bawah, tidak ke Otak Depan.
     if (kunciSekarang === "jadwal") {
       return { teks: "", fokus: kunciSekarang, teruskanKe: "otak-depan" };
     }
-
     const hasil = await ambilDariSumber(kunciSekarang, teks);
-
-    // Wajib balik ke Router, ada atau tidak ada, tidak boleh diam
     if (hasil) {
       return { teks: hasil, fokus: kunciSekarang };
     }
     return { teks: `Di ${NAMA_PINTU[kunciSekarang]} tidak ketemu "${teks}".`, fokus: kunciSekarang };
   }
 
-  // 4. Kalau belum kunci + bukan pintu, baru boleh balik null ke Router
-  // Null di sini saja yang artinya "bukan urusan Fokus, Router teruskan ke Otak Kecil".
-  // Kalau sudah kunci, null tidak boleh lagi.
   return null;
 }
 
@@ -331,4 +301,9 @@ function keluarFokus() {
   kunciSekarang = null;
 }
 
-export { cekFokus, ambilKunciSekarang, keluarFokus };
+window.cekFokus = cekFokus;
+window.ambilKunciSekarang = ambilKunciSekarang;
+window.keluarFokus = keluarFokus;
+window.MAVIX.cekFokus = cekFokus;
+window.MAVIX.ambilKunciSekarang = ambilKunciSekarang;
+window.MAVIX.keluarFokus = keluarFokus;
