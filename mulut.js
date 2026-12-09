@@ -19,7 +19,7 @@ if (String(suaraDariSimpan).toLowerCase() === 'verra') suaraDariSimpan = 'vera';
 window.MAVIX.suaraAktif = suaraDariSimpan;
 window.MAVIX.modeSuara = localStorage.getItem('modeSuara') || window.MAVIX.modeSuara || 'kunci';
 
-const URL_ROBOT_MULUT = "https://mavix-assistant.onrender.com";
+const URL_ROBOT_MULUT = '/suara';
 let audioLapis = null;
 let audioLagiMain = false;
 
