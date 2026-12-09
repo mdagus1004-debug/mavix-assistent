@@ -26,7 +26,6 @@ async function mulaiOtakDepan() {
     }
   } catch(e) {}
   try {
-    // Ringkasan ke-2: fakta penting dari lemari/profil, bukan ringkasan ngobrol
     if (typeof ambilRingkasanFakta === 'function') {
       ringkasanFakta = await ambilRingkasanFakta();
     } else if (typeof ambilProfil === 'function') {
@@ -106,9 +105,6 @@ window.MAVIX.laporLepasJadwal = async function(id, tipe, el){
   }
 };
 
-// MANAJER ONLINE: Telinga -> Router -> ke sini, HANYA kalau offline tidak bisa jawab
-// Dipanggil lewat router.js: window.MAVIX.tanyaOnline(teks, maklumat)
-// maklumat = { arah, skorTerdekat, dekat, alasanGagal } dari Otak Kecil via Router, PETUNJUK saja
 async function tanyaOnline(teksBos, maklumat) {
   if (!teksBos) return "";
   const teks = String(teksBos).trim();
@@ -116,8 +112,6 @@ async function tanyaOnline(teksBos, maklumat) {
   if (window.MAVIX.tahanJadwal && window.MAVIX.tahanJadwal.sudahMasuk) {
     return "";
   }
-  // Bersihin maklumat, jangan kirim vektor mentah ke server, berat + tidak perlu
-  // Kirim cuma arah + skor + dekat (isi pendek), vektor tetap di HP saja
   const petunjuk = maklumat ? {
     arah: maklumat.arah || "umum",
     skorTerdekat: maklumat.skorTerdekat || 0,
@@ -143,19 +137,15 @@ async function tanyaOnline(teksBos, maklumat) {
   };
   try {
     if (!masihTerbaru()) return "";
-
     const riwayat = await ambilRiwayatUntukServer();
     if (!masihTerbaru()) return "";
-    // 6 obrolan ke Groq
     const riwayatPendek = riwayat.slice(-6);
     const timerTimeout = setTimeout(() => { try { controllerSaya.abort(); } catch(e) {} }, 25000);
     try {
       const res = await fetch(URL_SERVER + "/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // Kirim 2 ringkasan + petunjuk arah, bukan 1 lagi
-        // Server / Groq yang putusin akhir, petunjuk boleh salah, jangan dipaksa
-        body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, ringkasanFakta: ringkasanFakta, petunjuk: petunjuk, suara: window.MAVIX.suaraAktif || "verra" }),
+        body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, ringkasanFakta: ringkasanFakta, petunjuk: petunjuk, suara: window.MAVIX.suaraAktif || "vera" }),
         signal: controllerSaya.signal
       });
       if (!masihTerbaru()) return "";
@@ -165,7 +155,6 @@ async function tanyaOnline(teksBos, maklumat) {
       if (!jawaban) throw new Error("Jawaban kosong");
       try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
       try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
-      // TIDAK simpan di sini, router yang titip simpan ke otak kecil
       await bicaraSekali(jawaban);
       return jawaban;
     } finally {
@@ -176,7 +165,6 @@ async function tanyaOnline(teksBos, maklumat) {
     console.log("otak-depan error:", e);
     if (!masihTerbaru()) return "";
     const fallback = "Maaf Bos, saya lagi agak susah mikir. Coba ulangi ya Bos.";
-    // TIDAK simpan fallback, biar obrolan tidak kotor
     await bicaraSekali(fallback);
     return fallback;
   } finally {
@@ -184,7 +172,5 @@ async function tanyaOnline(teksBos, maklumat) {
   }
 }
 
-// Biar router.js bisa panggil
-// JANGAN pasang window.tanyaKeMAVIX di sini lagi, yang pasang router.js
 window.MAVIX.tanyaOnline = tanyaOnline;
 window.mulaiOtakDepan = mulaiOtakDepan;
