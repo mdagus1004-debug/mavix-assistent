@@ -1,11 +1,13 @@
-// MAVIX FINAL - OTAK + SUARA APIPedia Edge
+// MAVIX FINAL - OTAK + SUARA 2 LAPIS DI SERVER
 // - Model GPT-OSS-120B via Groq
-// - SUARA: APIPedia Edge gratis (Gadis / Ardi)
-// - File utama: suara.html (sesuai yang udah diubah Bos)
+// - SUARA: Lapis 1 Edge via node-edge-tts (gratis, tanpa kunci) -> Lapis 2 APIPedia Edge
+// - Semua kunci di process.env, TIDAK ada kunci tulis terus-terang
+// - File utama: suara.html
 // UPDATE: Terima 6 obrolan + 2 ringkasan (ngobrol + fakta penting) dari otak depan
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const { EdgeTTS } = require('node-edge-tts');
 
 const app = express();
 app.use(cors());
@@ -15,7 +17,6 @@ const GROQ_KEY = process.env.GROQ_API_KEY || "";
 const APIPEDIA_KEY = process.env.APIPEDIA_API_KEY || "";
 const PORT = process.env.PORT || 3000;
 
-// File utama sekarang suara.html, bukan index.html lagi
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'suara.html'));
 });
@@ -36,7 +37,6 @@ app.post('/chat', async (req, res) => {
     const rasa = (perasaan || "").toString();
     const ringkasanTeks = (ringkasan || "").toString().trim();
     const ringkasanFaktaTeks = (ringkasanFakta || "").toString().trim();
-    // Kunci jadi 'vera' (1 R), terima 'verra' lama kalau masih ada yang kirim
     let suaraBersih = String(suara || "vera").toLowerCase();
     if (suaraBersih === 'verra') suaraBersih = 'vera';
     const persona = suaraBersih.includes("mavix") ? "mavix" : "vera";
@@ -103,8 +103,8 @@ Aturan:
   }
 });
 
-// /suara - APIPedia Edge gratis
-// HP (mulut.js) manggil ke sini, server manggil APIPedia
+// /suara - 2 LAPIS DI SERVER, kunci tidak bocor ke HP
+// HP (mulut.js) manggil ke sini saja, server yang urus kunci
 // Vera = GadisNeural, Mavix = ArdiNeural
 app.post('/suara', async (req, res) => {
   try {
@@ -112,8 +112,31 @@ app.post('/suara', async (req, res) => {
     let suara = String(req.body?.suara || "vera").toLowerCase();
     if (suara === 'verra') suara = 'vera';
     if (!teks) return res.status(400).json({ error: "teks kosong" });
-    if (!APIPEDIA_KEY) return res.status(500).json({ error: "APIPEDIA_API_KEY belum dipasang di Render." });
     const voice = String(suara).toLowerCase().includes("mavix") ? "id-ID-ArdiNeural" : "id-ID-GadisNeural";
+
+    // LAPIS 1 DI SERVER: Edge via node-edge-tts, gratis, tanpa kunci
+    try {
+      const tts = new EdgeTTS({
+        voice: voice,
+        lang: "id-ID",
+        outputFormat: "audio-24khz-48kbitrate-mono-mp3"
+      });
+      const chunks = [];
+      for await (const chunk of tts.streamAudio(teks)) {
+        if (Buffer.isBuffer(chunk)) chunks.push(chunk);
+      }
+      const bufEdge = Buffer.concat(chunks);
+      if (bufEdge && bufEdge.length > 500) {
+        res.setHeader("Content-Type", "audio/mpeg");
+        return res.send(bufEdge);
+      }
+      throw new Error("Edge audio kosong");
+    } catch (eEdge) {
+      console.log("Edge server gagal, jatuh ke APIPedia:", eEdge.message);
+    }
+
+    // LAPIS 2 DI SERVER: APIPedia, pakai kunci dari Render
+    if (!APIPEDIA_KEY) return res.status(500).json({ error: "Edge gagal dan APIPEDIA_API_KEY belum dipasang di Render." });
     const r = await fetch("https://api.apipedia.id/v1/tts", {
       method: "POST",
       headers: {
