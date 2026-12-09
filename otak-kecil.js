@@ -1,14 +1,14 @@
 // otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN - VIA ROUTER.JS - VERSI WINDOW
 // Telinga -> Router -> Otak Kecil -> Otak Kecil manggil siapa
 // Anak buah: Sapaan, Syaraf, Ingatan, Kalender, DB Mesin
-// Mesin: 1 EMBEDDER + 1 RERANKER MMarco ringan + 1 QWEN
+// Mesin: 1 EMBEDDER + 1 RERANKER ringan Inggris + 1 QWEN
 // BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
 // CATATAN ROUTER: File ini TIDAK pasang window.MAVIX sendiri, yang pasang router.js
 // CATATAN GAGAL: Kalau gagal, JANGAN balik null saja. Balik { gagal: true, arah, vec, skorTerdekat, dekat }
 // PERBAIKAN FINAL BISA JALAN DI transformers 3.7.0 (suara.html sudah v3):
-// - QWEN: onnx-community/Qwen2.5-0.5B-Instruct + dtype q4f16, biar ambil model_q4f16.onnx, bukan decoder_model_merged_quantized.onnx yang lama
-// - RERANKER: BGE Base 270 MB berat -> Xenova/mmarco-mMiniLMv2-L12-H384-v1 119 MB ringan, kakaknya Aris, colokan sudah pas Chrome, RAM 200 MB
-// - EMBEDDER: Xenova/multilingual-e5-small + dtype quantized
+// - EMBEDDER: Xenova 401 -> onnx-community/multilingual-e5-small, dtype quantized tidak ada di v3 -> q8
+// - RERANKER: Xenova MMarco 401 -> onnx-community/ms-marco-MiniLM-L-6-v2, 22 MB, RAM 80 MB, ringan, Inggris saja tapi tidak kacau karena ada pengaman skor < 0.35
+// - QWEN: onnx-community/Qwen2.5-0.5B-Instruct + dtype q4f16
 
 window.MAVIX = window.MAVIX || {};
 
@@ -36,12 +36,12 @@ async function loadMesin() {
   if (!pipeline) { console.log("otak-kecil: pipeline transformers belum ke-load"); return false; }
   if (!EMBEDDER) {
     try {
-      EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small', { dtype: 'quantized' });
+      EMBEDDER = await pipeline('feature-extraction', 'onnx-community/multilingual-e5-small', { dtype: 'q8' });
     } catch(e) { console.log("otak-kecil: EMBEDDER gagal:", e.message); }
   }
   if (!RERANKER) {
     try {
-      RERANKER = await pipeline('text-classification', 'Xenova/mmarco-mMiniLMv2-L12-H384-v1', { dtype: 'quantized' });
+      RERANKER = await pipeline('text-classification', 'onnx-community/ms-marco-MiniLM-L-6-v2', { dtype: 'q8' });
     } catch(e) {
       console.log("otak-kecil: RERANKER gagal, lanjut tanpa reranker:", e.message);
       RERANKER = null;
