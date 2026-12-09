@@ -127,4 +127,4 @@ window.MAVIX.router = {
 window.tanyaKeMAVIX = tanya;
 window.MAVIX.tanyaKeMAVIX = tanya;
 
-export { tanya, mulaiRouter }; 
+export { tanya, mulaiRouter };
