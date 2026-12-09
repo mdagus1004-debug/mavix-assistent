@@ -11,7 +11,9 @@ const { EdgeTTS } = require('node-edge-tts');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.options('*', cors());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.static(__dirname));
 
 const GROQ_KEY = process.env.GROQ_API_KEY || "";
 const APIPEDIA_KEY = process.env.APIPEDIA_API_KEY || "";
@@ -20,8 +22,6 @@ const PORT = process.env.PORT || 3000;
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'suara.html'));
 });
-
-app.use(express.static(__dirname));
 
 // /chat - OTAK, Groq
 app.post('/chat', async (req, res) => {
