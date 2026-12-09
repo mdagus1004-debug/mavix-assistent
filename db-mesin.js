@@ -1,19 +1,18 @@
-// db-mesin.js - v8 - 1 DB, 6 Kotak Pisah
+// db-mesin.js - v8 - 1 DB, 6 Kotak Pisah - VERSI WINDOW
 // Kotak lama 3: lemari + obrolan + jadwal
 // Kotak baru 3: ringkasan + tugas + profil
 // HAPUS v8: vektor_cache dihapus, vecDari hitung langsung
-// BUDGET 500 TOKEN: konteks maks 350, sisa 150 untuk jawab Qwen
-// lemari sekarang 6 laci: preferensi, hubungan, peristiwa, pengetahuan, instruksi, koreksi
-// identitas + orang pindah ke profil, supaya tidak duplikat
-// UPDATE OTAK DEPAN: tambah ambilRingkasan + ambilRingkasanFakta + ambilSemuaObrolan + ambilEnamTerakhir
+// Catatan: File ini PAKAI WINDOW, TIDAK pakai export
+
+window.MAVIX = window.MAVIX || {};
 
 const DB_NAMA = "OtakKecilCS";
 let db = null;
 let fnEmbedding = null;
 
-export function setEmbedding(fn) { fnEmbedding = fn; }
+function setEmbedding(fn) { fnEmbedding = fn; }
 
-export function bukaDB() {
+function bukaDB() {
   return new Promise((res, rej) => {
     if (db) { res(db); return; }
     const req = indexedDB.open(DB_NAMA, 8);
@@ -32,13 +31,11 @@ export function bukaDB() {
   });
 }
 
-// ============ MESIN 1X - DIPAKE BARENG ============
-export function teksBersih(teks) {
+function teksBersih(teks) {
   return String(teks || "").toLowerCase().replace(/[.,!?;:"]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-// BARU v8: vecDari tanpa cache, hitung langsung, 0 token ke Qwen
-export async function vecDari(teks) {
+async function vecDari(teks) {
   if (!fnEmbedding) return null;
   const bersih = teksBersih(teks);
   if (!bersih) return null;
@@ -49,7 +46,7 @@ export async function vecDari(teks) {
   } catch (e) { return null; }
 }
 
-export function cosine(a, b) {
+function cosine(a, b) {
   if (!a || !b || !a.length || !b.length) return 0;
   let dot = 0, na = 0, nb = 0;
   const n = Math.min(a.length, b.length);
@@ -58,8 +55,7 @@ export function cosine(a, b) {
   return dot / (Math.sqrt(na) * Math.sqrt(nb));
 }
 
-// ============ KOTAK 1 - LEMARI - 6 LACI SAJA ============
-export async function simpanLaci(laci, isi) {
+async function simpanLaci(laci, isi) {
   if (laci === "identitas" || laci === "orang") {
     return await simpanProfil(laci, isi);
   }
@@ -79,7 +75,7 @@ export async function simpanLaci(laci, isi) {
   });
 }
 
-export async function ambilCatatan(laci) {
+async function ambilCatatan(laci) {
   if (laci === "identitas" || laci === "orang") {
     return await ambilProfil(laci);
   }
@@ -92,7 +88,7 @@ export async function ambilCatatan(laci) {
   });
 }
 
-export async function ambilSemuaLaci() {
+async function ambilSemuaLaci() {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("lemari", "readonly");
@@ -102,8 +98,7 @@ export async function ambilSemuaLaci() {
   });
 }
 
-// ============ KOTAK 2 - JADWAL - PISAH TOTAL ============
-export async function simpanJadwal(data) {
+async function simpanJadwal(data) {
   if (!db) await bukaDB();
   return new Promise(async (res) => {
     try {
@@ -130,7 +125,7 @@ export async function simpanJadwal(data) {
   });
 }
 
-export async function ambilSemuaJadwal() {
+async function ambilSemuaJadwal() {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("jadwal", "readonly");
@@ -140,7 +135,7 @@ export async function ambilSemuaJadwal() {
   });
 }
 
-export async function hapusJadwal(id) {
+async function hapusJadwal(id) {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("jadwal", "readwrite");
@@ -150,8 +145,7 @@ export async function hapusJadwal(id) {
   });
 }
 
-// ============ KOTAK 3 - OBROLAN - FIFO 20 ============
-export async function simpanChat(teks, siapa) {
+async function simpanChat(teks, siapa) {
   if (!db) await bukaDB();
   const vec = await vecDari(teks);
   const simpanOk = await new Promise((res) => {
@@ -185,8 +179,7 @@ export async function simpanChat(teks, siapa) {
   return true;
 }
 
-// ============ KOTAK 4 - RINGKASAN - 70 TOKEN ============
-export async function simpanRingkasan(teksRingkasan) {
+async function simpanRingkasan(teksRingkasan) {
   if (!db) await bukaDB();
   const potong = String(teksRingkasan || "").slice(0, 430);
   const vec = await vecDari(potong);
@@ -214,7 +207,7 @@ export async function simpanRingkasan(teksRingkasan) {
   return true;
 }
 
-export async function ambilSemuaRingkasan() {
+async function ambilSemuaRingkasan() {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("ringkasan", "readonly");
@@ -224,15 +217,14 @@ export async function ambilSemuaRingkasan() {
   });
 }
 
-export async function ambilRingkasanTerakhir() {
+async function ambilRingkasanTerakhir() {
   const semua = await ambilSemuaRingkasan();
   if (!semua.length) return "";
   semua.sort((a, b) => b.waktu - a.waktu);
   return semua[0].teks || "";
 }
 
-// ============ KOTAK 5 - TUGAS - 20 TOKEN ============
-export async function simpanTugas(data) {
+async function simpanTugas(data) {
   if (!db) await bukaDB();
   const kegiatan = data.kegiatan || data.teks || "tugas tanpa judul";
   const vec = await vecDari(kegiatan);
@@ -244,7 +236,7 @@ export async function simpanTugas(data) {
   });
 }
 
-export async function ambilSemuaTugas() {
+async function ambilSemuaTugas() {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("tugas", "readonly");
@@ -254,7 +246,7 @@ export async function ambilSemuaTugas() {
   });
 }
 
-export async function hapusTugas(id) {
+async function hapusTugas(id) {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("tugas", "readwrite");
@@ -264,8 +256,7 @@ export async function hapusTugas(id) {
   });
 }
 
-// ============ KOTAK 6 - PROFIL - 20 TOKEN ============
-export async function simpanProfil(laci, isi) {
+async function simpanProfil(laci, isi) {
   if (!db) await bukaDB();
   const arr = Array.isArray(isi) ? isi : [isi];
   let simpanArr = arr;
@@ -281,7 +272,7 @@ export async function simpanProfil(laci, isi) {
   });
 }
 
-export async function ambilProfil(laci) {
+async function ambilProfil(laci) {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("profil", "readonly");
@@ -291,7 +282,7 @@ export async function ambilProfil(laci) {
   });
 }
 
-export async function ambilSemuaProfil() {
+async function ambilSemuaProfil() {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("profil", "readonly");
@@ -301,16 +292,11 @@ export async function ambilSemuaProfil() {
   });
 }
 
-// ============ TAMBAHAN UNTUK OTAK DEPAN BARU - JANGAN UBAH YANG LAMA ============
-// 1. Alias ringkasan ngobrol, biar otak depan lama tetap jalan
-export async function ambilRingkasan() {
+async function ambilRingkasan() {
   return await ambilRingkasanTerakhir();
 }
 
-// 2. Ringkasan FAKTA PENTING - dari profil + lemari yang tidak boleh lupa
-// Isi: identitas + orang + preferensi + instruksi
-// Ini yang dikirim sebagai ringkasanFakta ke Groq
-export async function ambilRingkasanFakta() {
+async function ambilRingkasanFakta() {
   try {
     const parts = [];
     const identitas = await ambilProfil("identitas");
@@ -329,8 +315,7 @@ export async function ambilRingkasanFakta() {
   } catch(e) { return ""; }
 }
 
-// 3. Obrolan untuk otak depan - ambil 6 terakhir, bukan 5 lagi
-export async function ambilSemuaObrolan() {
+async function ambilSemuaObrolan() {
   if (!db) await bukaDB();
   return new Promise((res) => {
     const tx = db.transaction("obrolan", "readonly");
@@ -340,12 +325,51 @@ export async function ambilSemuaObrolan() {
   });
 }
 
-export async function ambilEnamTerakhir() {
+async function ambilEnamTerakhir() {
   const semua = await ambilSemuaObrolan();
   return semua.slice(-6);
 }
 
-// Alias lama biar tidak error, isinya sekarang 6 juga
-export async function ambilLimaTerakhir() {
+async function ambilLimaTerakhir() {
   return await ambilEnamTerakhir();
 }
+
+// Tempel semua ke window, biar router + otak-kecil + otak-depan bisa pakai
+const DB = {
+  setEmbedding, bukaDB, teksBersih, vecDari, cosine,
+  simpanLaci, ambilCatatan, ambilSemuaLaci,
+  simpanJadwal, ambilSemuaJadwal, hapusJadwal,
+  simpanChat, simpanRingkasan, ambilSemuaRingkasan, ambilRingkasanTerakhir,
+  simpanTugas, ambilSemuaTugas, hapusTugas,
+  simpanProfil, ambilProfil, ambilSemuaProfil,
+  ambilRingkasan, ambilRingkasanFakta,
+  ambilSemuaObrolan, ambilEnamTerakhir, ambilLimaTerakhir
+};
+window.MAVIX.DB = DB;
+window.DB = DB;
+window.setEmbedding = setEmbedding;
+window.bukaDB = bukaDB;
+window.teksBersih = teksBersih;
+window.vecDari = vecDari;
+window.cosine = cosine;
+window.simpanLaci = simpanLaci;
+window.ambilCatatan = ambilCatatan;
+window.ambilSemuaLaci = ambilSemuaLaci;
+window.simpanJadwal = simpanJadwal;
+window.ambilSemuaJadwal = ambilSemuaJadwal;
+window.hapusJadwal = hapusJadwal;
+window.simpanChat = simpanChat;
+window.simpanRingkasan = simpanRingkasan;
+window.ambilSemuaRingkasan = ambilSemuaRingkasan;
+window.ambilRingkasanTerakhir = ambilRingkasanTerakhir;
+window.simpanTugas = simpanTugas;
+window.ambilSemuaTugas = ambilSemuaTugas;
+window.hapusTugas = hapusTugas;
+window.simpanProfil = simpanProfil;
+window.ambilProfil = ambilProfil;
+window.ambilSemuaProfil = ambilSemuaProfil;
+window.ambilRingkasan = ambilRingkasan;
+window.ambilRingkasanFakta = ambilRingkasanFakta;
+window.ambilSemuaObrolan = ambilSemuaObrolan;
+window.ambilEnamTerakhir = ambilEnamTerakhir;
+window.ambilLimaTerakhir = ambilLimaTerakhir;
