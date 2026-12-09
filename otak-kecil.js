@@ -5,6 +5,9 @@
 // BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
 // CATATAN ROUTER: File ini TIDAK pasang window.MAVIX sendiri, yang pasang router.js
 // CATATAN GAGAL: Kalau gagal, JANGAN balik null saja. Balik { gagal: true, arah, vec, skorTerdekat, dekat }
+// PERBAIKAN: loadMesin satu-satu pakai try/catch, kalau RERANKER gagal jangan matikan semua mesin
+// PERBAIKAN 2: RERANKER diganti ke Horizon-Labs/multilingual-reranker-small, sejenis madebyaris/rerank-indonesia
+// Multilingual 40+ bahasa termasuk Indonesia, file ONNX 268 MB, RAM 350-450 MB, jauh lebih kecil dari BGE v2-m3
 
 window.MAVIX = window.MAVIX || {};
 
@@ -27,17 +30,32 @@ let QWEN = null;
 let jawabanTerakhir = "";
 
 async function loadMesin() {
-  if (EMBEDDER) return true;
+  if (EMBEDDER && QWEN) return true;
   const pipeline = getPipeline();
   if (!pipeline) { console.log("otak-kecil: pipeline transformers belum ke-load"); return false; }
-  EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small');
-  RERANKER = await pipeline('text-classification', 'madebyaris/rerank-indonesia');
-  QWEN = await pipeline('text-generation', 'Xenova/Qwen2.5-0.5B-Instruct');
-  if (DB_KECIL.setEmbedding) DB_KECIL.setEmbedding(async (teks) => {
+  if (!EMBEDDER) {
+    try {
+      EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small');
+    } catch(e) { console.log("otak-kecil: EMBEDDER gagal:", e.message); }
+  }
+  if (!RERANKER) {
+    try {
+      RERANKER = await pipeline('text-classification', 'Horizon-Labs/multilingual-reranker-small');
+    } catch(e) {
+      console.log("otak-kecil: RERANKER gagal, lanjut tanpa reranker:", e.message);
+      RERANKER = null;
+    }
+  }
+  if (!QWEN) {
+    try {
+      QWEN = await pipeline('text-generation', 'Xenova/Qwen2.5-0.5B-Instruct');
+    } catch(e) { console.log("otak-kecil: QWEN gagal:", e.message); }
+  }
+  if (EMBEDDER && DB_KECIL.setEmbedding) DB_KECIL.setEmbedding(async (teks) => {
     const out = await EMBEDDER(teks, { pooling: 'mean', normalize: true });
     return Array.from(out.data);
   });
-  return true;
+  return !!(EMBEDDER && QWEN);
 }
 
 function hitungTokenKasat(teks) {
@@ -197,6 +215,8 @@ async function cariDiLemari(teks, vec) {
       top2.sort((a, b) => b.skorRerank - a.skorRerank);
       pilih2 = top2.slice(0, 2);
       if (pilih2[0] && pilih2[0].skorRerank < 0.35) pilih2 = [];
+    } else if (scored.length && scored[0].skor >= 0.3) {
+      pilih2 = scored.slice(0, 2);
     }
   }
 
@@ -303,6 +323,7 @@ async function titikPikir(teks) {
 }
 
 async function titikPilih(teks, scored) {
+  if (!RERANKER) return scored.slice(0, 2);
   const top2 = [];
   for (const s of scored) {
     const isiLaci = s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi);
