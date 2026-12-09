@@ -28,7 +28,6 @@ app.post('/chat', async (req, res) => {
     if (!GROQ_KEY) {
       return res.json({ jawaban: "Maaf Bos, GROQ_API_KEY belum dipasang di Render." });
     }
-    // UBAH: tambah ringkasanFakta
     const { pesan, message, namaBos, kesukaan, perasaan, mode, riwayat, ringkasan, ringkasanFakta, suara } = req.body || {};
     const pesanTeks = (pesan || message || "").toString().trim();
     if (!pesanTeks) return res.json({ jawaban: "Bos belum ngomong apa-apa." });
@@ -37,17 +36,19 @@ app.post('/chat', async (req, res) => {
     const rasa = (perasaan || "").toString();
     const ringkasanTeks = (ringkasan || "").toString().trim();
     const ringkasanFaktaTeks = (ringkasanFakta || "").toString().trim();
-    const persona = String(suara || "verra").toLowerCase().includes("mavix") ? "mavix" : "verra";
-    const namaPersona = persona === "mavix" ? "MAVIX" : "VERRA";
+    // Kunci jadi 'vera' (1 R), terima 'verra' lama kalau masih ada yang kirim
+    let suaraBersih = String(suara || "vera").toLowerCase();
+    if (suaraBersih === 'verra') suaraBersih = 'vera';
+    const persona = suaraBersih.includes("mavix") ? "mavix" : "vera";
+    const namaPersona = persona === "mavix" ? "MAVIX" : "VERA";
     const gayaPersona = persona === "mavix"
       ? "Kamu adalah MAVIX, cowok tegas, santai, to the point, kayak sahabat cowok. Panggil dirimu Mavix kalau nyebut nama sendiri."
-      : "Kamu adalah VERRA, cewek lembut, hangat, manja dikit, perhatian. Panggil dirimu Verra kalau nyebut nama sendiri.";
+      : "Kamu adalah VERA, cewek lembut, hangat, manja dikit, perhatian. Panggil dirimu Vera kalau nyebut nama sendiri.";
     let aturanMode = "";
     if (mode === "FOKUS") aturanMode = "Mode FOKUS. Jawab singkat, jelas, to the point, tanpa basa-basi.";
     else if (mode === "SANTAI") aturanMode = "Mode SANTAI. Jawab santai, ramah, boleh bercanda ringan.";
     else if (mode === "BACA") aturanMode = "Mode BACA. Jawab singkat, rapi, seperti membacakan buku.";
     else aturanMode = "Mode NGOBROL. Jawab santai, hangat, seperti teman dekat.";
-    // UBAH: infoBos sekarang 2 lapis, fakta penting diutamakan, ngobrol buat nyambung
     let infoBos = `nama=${nama}, suka=${suka}, perasaan=${rasa}`;
     if (ringkasanFaktaTeks) {
       infoBos = `FAKTA PENTING TENTANG BOS (jangan dilanggar, jangan dilupakan): ${ringkasanFaktaTeks}`;
@@ -62,11 +63,10 @@ Aturan:
 - Kalau Bos bilang lanjutkan, terus, lanjut, sambung dari CHAT TERAKHIR yang saya beri.
 - Kalau Bos bertanya soal dirinya, jawab dari info: ${infoBos}.
 - Jangan sebut dirimu AI, robot, atau model bahasa.
-- Jangan sebut dirimu ${namaPersona === "MAVIX" ? "Verra" : "Mavix"}. Kamu sekarang ${namaPersona}.
+- Jangan sebut dirimu ${namaPersona === "MAVIX" ? "Vera" : "Mavix"}. Kamu sekarang ${namaPersona}.
 - Bahasa Indonesia santai, jelas, tidak kaku.
 - Jangan kasih jawaban panjang kalau tidak diminta.
 - Jangan pakai emoji berlebihan.`;
-    // UBAH: dari slice(-5) jadi slice(-6) - sesuai otak depan baru
     let historyRaw = Array.isArray(riwayat) ? riwayat.slice(-6) : [];
     if (historyRaw.length && String(historyRaw[historyRaw.length - 1].teks || "").trim() === pesanTeks) {
       historyRaw = historyRaw.slice(0, -1);
@@ -105,11 +105,12 @@ Aturan:
 
 // /suara - APIPedia Edge gratis
 // HP (mulut.js) manggil ke sini, server manggil APIPedia
-// Verra = GadisNeural, Mavix = ArdiNeural
+// Vera = GadisNeural, Mavix = ArdiNeural
 app.post('/suara', async (req, res) => {
   try {
     const teks = (req.body?.teks || "").toString().slice(0, 5000);
-    const suara = req.body?.suara || "verra";
+    let suara = String(req.body?.suara || "vera").toLowerCase();
+    if (suara === 'verra') suara = 'vera';
     if (!teks) return res.status(400).json({ error: "teks kosong" });
     if (!APIPEDIA_KEY) return res.status(500).json({ error: "APIPEDIA_API_KEY belum dipasang di Render." });
     const voice = String(suara).toLowerCase().includes("mavix") ? "id-ID-ArdiNeural" : "id-ID-GadisNeural";
