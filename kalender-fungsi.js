@@ -1,10 +1,11 @@
-// kalender-fungsi.js - Cuma pecah tanggal + jam, gak ada DB - v8
+// kalender-fungsi.js - Cuma pecah tanggal + jam, gak ada DB - v8 - VERSI WINDOW
 // DB-nya pake db-mesin.js, lewat Otak Kecil
 // PATOKAN: otak-kecil.js Manajer - panggil perintahKalender(teks, vec), return string / null
 // PISAH v7: jadwal = ada waktu pasti, tugas = ada status selesai / belum
 // BUDGET 500: jadwal + tugas 0 token ke Qwen, cuma dibaca Manajer 30 token saja - v8
 
-import * as DB from './db-mesin.js';
+window.MAVIX = window.MAVIX || {};
+const DB = window.MAVIX.DB || window.DB || {};
 
 const DAFTAR_BULAN_NAMA = ["","januari","februari","maret","april","mei","juni","juli","agustus","september","oktober","november","desember"];
 const DAFTAR_HARI = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -111,7 +112,6 @@ function pecahSatuJadwal(potongan){
   return { perintah:"catat", tanggal: pTgl.tanggal, bulan: pTgl.bulan, tahun: pTgl.tahun, jam: pJam.jam, menit: pJam.menit, kegiatan };
 }
 
-// BARU v7: ambil kegiatan tugas, contoh "ingatkan bayar listrik" -> "bayar listrik"
 function ambilKegiatanTugas(t){
   let s = " " + t.toLowerCase() + " ";
   s = s.replace(/\b(tolong|coba|mavix|bos|ingatkan|ingetin|ingetkan|catat|tambah|buatkan|jadwalkan|jadwal|bikin|masukin|tulis|aku|saya|gue|sudah|udah)\b/g, " ");
@@ -123,7 +123,6 @@ function ambilKegiatanTugas(t){
   return s;
 }
 
-// BARU v7: cek apakah ini tugas atau jadwal
 function cekTipeTugasJadwal(t){
   const adaJam = pecahJamDariTeks(t) !== null;
   const adaTanggal = pecahTanggalDariTeks(t) !== null;
@@ -136,10 +135,9 @@ function cekTipeTugasJadwal(t){
   return "jadwal";
 }
 
-export async function perintahKalender(teksAsli, vec) {
+async function perintahKalender(teksAsli, vec) {
   const t = teksAsli.toLowerCase();
 
-  // HAPUS TUGAS - "sudah bayar listrik", "hapus tugas bayar listrik"
   if (t.includes("sudah") || t.includes("udah") || t.includes("selesai")) {
     const target = ambilKegiatanTugas(t);
     let hapusTugas = 0;
@@ -167,7 +165,6 @@ export async function perintahKalender(teksAsli, vec) {
     if (hapusTugas || hapusJadwal) return "Siap Bos, sudah selesai, tidak diingatkan lagi.";
   }
 
-  // HAPUS JADWAL / TUGAS
   if (t.includes("hapus") || t.includes("batal")) {
     const semua = await DB.ambilSemuaJadwal();
     const targetKegiatan = ambilKegiatanHapus(t);
@@ -200,7 +197,6 @@ export async function perintahKalender(teksAsli, vec) {
     return "Tidak ketemu jadwalnya Bos.";
   }
 
-  // TANYA TUGAS - "ada tugas apa?"
   if (t.includes("ada tugas") || t.includes("tugas apa") || t.includes("apa tugas")) {
     try {
       if (DB.ambilSemuaTugas) {
@@ -213,7 +209,6 @@ export async function perintahKalender(teksAsli, vec) {
     return "Gak ada tugas Bos.";
   }
 
-  // TANYA JADWAL - "ada jadwal apa besok?"
   if (t.includes("ada jadwal") || t.includes("jadwal apa") || t.includes("apa jadwal")) {
     const semua = await DB.ambilSemuaJadwal();
     if (!semua.length) return "Gak ada jadwal Bos.";
@@ -227,7 +222,6 @@ export async function perintahKalender(teksAsli, vec) {
     return "Ada Bos: " + list;
   }
 
-  // CATAT - pisah jadwal / tugas v7
   const tipe = cekTipeTugasJadwal(t);
   if (tipe === "tugas") {
     const kegiatan = ambilKegiatanTugas(t);
@@ -272,3 +266,11 @@ export async function perintahKalender(teksAsli, vec) {
   }
   return null;
 }
+
+window.perintahKalender = perintahKalender;
+window.pecahTanggalDariTeks = pecahTanggalDariTeks;
+window.pecahJamDariTeks = pecahJamDariTeks;
+window.MAVIX.perintahKalender = perintahKalender;
+window.MAVIX.pecahTanggalDariTeks = pecahTanggalDariTeks;
+window.MAVIX.pecahJamDariTeks = pecahJamDariTeks;
+window.MAVIX.kalender = { perintahKalender, pecahTanggalDariTeks, pecahJamDariTeks, hitungHari };
