@@ -1,20 +1,24 @@
-// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN - VIA ROUTER.JS
+// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN - VIA ROUTER.JS - VERSI WINDOW
 // Telinga -> Router -> Otak Kecil -> Otak Kecil manggil siapa
 // Anak buah: Sapaan, Syaraf, Ingatan, Kalender, DB Mesin
 // Mesin: 1 EMBEDDER + 1 RERANKER Indonesia + 1 QWEN
 // BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
-// Konteks 350 = Prompt 40 + Lemari 80 + Ringkasan 130 + Profil 30 + Tugas 30 + Graph 30 + Tanya Bos 10? -> total dikunci 350 di kode
-// Decay 0 token, lemari 6 laci, jadwal + vektor_cache 0 token, vektor_cache sudah dihapus di db-mesin v8
 // CATATAN ROUTER: File ini TIDAK pasang window.MAVIX sendiri, yang pasang router.js
 // CATATAN GAGAL: Kalau gagal, JANGAN balik null saja. Balik { gagal: true, arah, vec, skorTerdekat, dekat }
-//                 Arah itu PETUNJUK saja untuk Groq, bukan perintah. Router yang bawa ke Otak Depan.
 
-import * as DB from './db-mesin.js';
-import { otakSapaan } from './sapaan.js';
-import * as syaraf from './syaraf.js';
-import * as ingatan from './ingatan-fungsi.js';
-import * as kalender from './kalender-fungsi.js';
-import { pipeline } from '@xenova/transformers';
+window.MAVIX = window.MAVIX || {};
+
+const DB = window.MAVIX.DB || window.DB || {};
+function getOtakSapaan(){ return window.otakSapaan || window.MAVIX.otakSapaan || null; }
+function getSyaraf(nama){ return (window.MAVIX && window.MAVIX[nama]) || window[nama] || null; }
+function getIngatan(nama){ return (window.MAVIX && window.MAVIX.ingatan && window.MAVIX.ingatan[nama]) || window[nama] || (window.MAVIX && window.MAVIX[nama]) || null; }
+function getKalender(nama){ return (window.MAVIX && window.MAVIX.kalender && window.MAVIX.kalender[nama]) || window[nama] || (window.MAVIX && window.MAVIX[nama]) || null; }
+function getPipeline(){
+  if (window.pipeline) return window.pipeline;
+  if (window.Transformers && window.Transformers.pipeline) return window.Transformers.pipeline;
+  if (window.XenovaTransformers && window.XenovaTransformers.pipeline) return window.XenovaTransformers.pipeline;
+  return null;
+}
 
 let EMBEDDER = null;
 let RERANKER = null;
@@ -23,10 +27,12 @@ let jawabanTerakhir = "";
 
 async function loadMesin() {
   if (EMBEDDER) return true;
+  const pipeline = getPipeline();
+  if (!pipeline) { console.log("otak-kecil: pipeline transformers belum ke-load"); return false; }
   EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small');
   RERANKER = await pipeline('text-classification', 'madebyaris/rerank-indonesia');
   QWEN = await pipeline('text-generation', 'Xenova/Qwen2.5-0.5B-Instruct');
-  DB.setEmbedding(async (teks) => {
+  if (DB.setEmbedding) DB.setEmbedding(async (teks) => {
     const out = await EMBEDDER(teks, { pooling: 'mean', normalize: true });
     return Array.from(out.data);
   });
@@ -57,7 +63,6 @@ function decaySkor(laci, waktu, skorCosine) {
   return skorCosine * Math.exp(-umurHari / 30);
 }
 
-// Tebak arah dari kata saja, PETUNJUK saja, bisa salah, Groq yang putusin akhir
 function tebakArah(teksLower) {
   const t = teksLower || "";
   if (t.includes("jadwal") || t.includes("besok") || t.includes("lusa") || t.includes("ingatkan") || t.includes("tanggal")) return "jadwal";
@@ -68,8 +73,6 @@ function tebakArah(teksLower) {
   return "umum";
 }
 
-// Cari yang paling dekat di lemari, untuk dibawa ke Router -> Otak Depan
-// Tidak panggil Qwen, tidak panggil Reranker, cuma Cosine + Decay, biar cepat
 async function cariDekat(teks, vec) {
   try {
     const semuaLaci = await DB.ambilSemuaLaci();
@@ -87,16 +90,20 @@ async function cariDekat(teks, vec) {
   }
 }
 
-export async function otakKecil(teksAsli) {
+async function otakKecil(teksAsli) {
   if (!teksAsli) return null;
   await loadMesin();
   const teks = teksAsli.toLowerCase().trim();
-  const cekPriv = syaraf.cekPrivasi({ isi: teks });
-  if (!cekPriv.boleh) {
-    return { teks: "Itu sensitif Bos, aku tahan dulu." };
+  const cekPrivasi = getSyaraf("cekPrivasi");
+  if (cekPrivasi) {
+    const cekPriv = cekPrivasi({ isi: teks });
+    if (!cekPriv.boleh) {
+      return { teks: "Itu sensitif Bos, aku tahan dulu." };
+    }
   }
   const vec = await DB.vecDari(teks);
-  const hasilSapa = otakSapaan(teksAsli);
+  const fnSapaan = getOtakSapaan();
+  const hasilSapa = fnSapaan ? fnSapaan(teksAsli) : null;
   let jawabanSapa = "";
   let teksPerintah = teksAsli;
   if (hasilSapa && hasilSapa.isSapaan) {
@@ -113,26 +120,28 @@ export async function otakKecil(teksAsli) {
   const teksPerintahLower = teksPerintah.toLowerCase();
   const adaKataJadwal = teksPerintahLower.includes("besok") || teksPerintahLower.includes("lusa") || teksPerintahLower.includes("jam") || teksPerintahLower.includes("ingatkan") || teksPerintahLower.includes("jadwal") || teksPerintahLower.includes("tanggal") || teksPerintahLower.includes("hari ini");
   const adaKataIngatan = teksPerintahLower.includes("lupakan") || teksPerintahLower.includes("hapus") || teksPerintahLower.includes("ubah") || teksPerintahLower.includes("tambah") || teksPerintahLower.includes("suka") || teksPerintahLower.includes("nama") || teksPerintahLower.includes("hobi");
+  const fnKalender = getKalender("perintahKalender");
+  const fnPerintahLemari = getIngatan("perintahLemari");
+  const fnBedah = getIngatan("bedahPerintah");
   if (adaKataJadwal) {
-    hasilKerja = await kalender.perintahKalender(teksPerintah, vec);
+    hasilKerja = fnKalender ? await fnKalender(teksPerintah, vec) : "";
     if (!hasilKerja) hasilKerja = await cariDiLemari(teksPerintah, vec);
   } else {
-    const hasilPerintahLemari = await ingatan.perintahLemari(teksPerintah, vec);
+    const hasilPerintahLemari = fnPerintahLemari ? await fnPerintahLemari(teksPerintah, vec) : null;
     if (hasilPerintahLemari) {
       hasilKerja = hasilPerintahLemari;
     } else {
       hasilKerja = await cariDiLemari(teksPerintah, vec);
       if (!hasilKerja) {
-        const hasilCatat = await ingatan.bedahPerintah(teksPerintah, vec);
+        const hasilCatat = fnBedah ? await fnBedah(teksPerintah, vec) : null;
         if (hasilCatat) hasilKerja = hasilCatat;
       }
     }
     if (!hasilKerja && adaKataIngatan === false) {
-      hasilKerja = await kalender.perintahKalender(teksPerintah, vec);
+      hasilKerja = fnKalender ? await fnKalender(teksPerintah, vec) : "";
     }
   }
   if (!hasilKerja) {
-    // GAGAL: balik ke Router bawa arah + vektor + dekat, jangan tangan kosong
     const arah = tebakArah(teksPerintahLower);
     const dekatInfo = await cariDekat(teksPerintah, vec);
     return {
@@ -146,30 +155,28 @@ export async function otakKecil(teksAsli) {
     };
   }
   let jawabanAkhir = jawabanSapa ? jawabanSapa + " " + hasilKerja : hasilKerja;
-  if (Array.isArray(jawabanAkhir)) {
-    jawabanAkhir = syaraf.potongMax3(jawabanAkhir).join(", ");
+  const fnMax3 = getSyaraf("potongMax3");
+  const fnAlasan = getSyaraf("potongAlasan");
+  const fnUlang = getSyaraf("janganUlang");
+  if (Array.isArray(jawabanAkhir) && fnMax3) {
+    jawabanAkhir = fnMax3(jawabanAkhir).join(", ");
   }
-  jawabanAkhir = syaraf.potongAlasan(jawabanAkhir);
-  jawabanAkhir = syaraf.janganUlang(jawabanAkhir, jawabanTerakhir);
+  if (fnAlasan) jawabanAkhir = fnAlasan(jawabanAkhir);
+  if (fnUlang) jawabanAkhir = fnUlang(jawabanAkhir, jawabanTerakhir);
   jawabanTerakhir = jawabanAkhir;
   await DB.simpanChat(teksAsli, "user");
   await DB.simpanChat(jawabanAkhir, "mavix");
   return { teks: jawabanAkhir };
 }
 
-// Titip simpan jawaban Groq, biar otak depan tidak pegang DB langsung
-// Dipanggil lewat router.js: window.MAVIX.router.simpanJawabanGroq
-// Isinya sama dengan simpanChat, kotaknya sama obrolan
-export async function simpanJawabanGroq(teks) {
+async function simpanJawabanGroq(teks) {
   if (!teks) return false;
   await DB.simpanChat(teks, "mavix");
   return true;
 }
 
-// Cari di lemari + ringkasan + profil + tugas - BUDGET 500, KONTEKS 350 + JAWAB 150
 async function cariDiLemari(teks, vec) {
   const semuaLaci = await DB.ambilSemuaLaci();
-  // Langkah 1 - Cosine + Decay, ambil 5 teratas. Decay 0 token ke Qwen.
   let pilih2 = [];
   if (semuaLaci.length) {
     const scored = semuaLaci.filter(l => l.vec).map(l => {
@@ -178,7 +185,7 @@ async function cariDiLemari(teks, vec) {
       const skorDecay = decaySkor(laciNama, l.waktu, skorCos);
       return { ...l, skor: skorDecay, skorCos };
     }).sort((a, b) => b.skor - a.skor).slice(0, 5);
-    if (scored.length && scored[0].skor >= 0.3) {
+    if (scored.length && scored[0].skor >= 0.3 && RERANKER) {
       const top2 = [];
       for (const s of scored) {
         const isiLaci = s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi);
@@ -192,8 +199,6 @@ async function cariDiLemari(teks, vec) {
     }
   }
 
-  // Langkah 2 - Qwen jawab - BUDGET 350 KONTEKS + 150 JAWAB
-  // Ringkasan: 130 token, maks 1 ringkasan, dari kotak ringkasan v8
   let teksRingkasan = "";
   try {
     if (DB.ambilRingkasanTerakhir) {
@@ -202,7 +207,6 @@ async function cariDiLemari(teks, vec) {
     }
   } catch (e) { teksRingkasan = ""; }
 
-  // Profil: 30 token, maks sekarang saja, dari kotak profil v8
   let teksProfil = "";
   try {
     if (DB.ambilProfil) {
@@ -217,7 +221,6 @@ async function cariDiLemari(teks, vec) {
     }
   } catch (e) { teksProfil = ""; }
 
-  // Tugas: 30 token, maks 1 tugas saja, yang paling mirip
   let teksTugas = "";
   try {
     if (DB.ambilSemuaTugas) {
@@ -236,7 +239,6 @@ async function cariDiLemari(teks, vec) {
     }
   } catch (e) { teksTugas = ""; }
 
-  // Graph: 30 token, maks 1 hubungan saja
   let teksGraph = "";
   try {
     const isiHub = await DB.ambilCatatan("hubungan");
@@ -250,8 +252,6 @@ async function cariDiLemari(teks, vec) {
     }
   } catch (e) { teksGraph = ""; }
 
-  // Konteks dari lemari 6 laci + ringkasan + profil + tugas + graph
-  // Total konteks harus maks 350, supaya sisa 150 untuk jawab
   let konteks = "";
   if (pilih2.length) {
     konteks = pilih2.map(p => {
@@ -264,15 +264,12 @@ async function cariDiLemari(teks, vec) {
   if (teksTugas) konteks += '\n[tugas] ' + teksTugas;
   if (teksGraph) konteks += '\n[hubungan] ' + teksGraph;
 
-  // Kalau tidak ada konteks sama sekali, jangan panggil Qwen
   if (!konteks.trim()) return null;
 
-  // Prompt sistem 40 token, dipendekin supaya hemat
   const promptSistem = potongKeToken(`Kamu Mavix. Jawab dari ingatan saja, jangan ngarang.`, 40);
   const teksTanya = potongKeToken(teks, 60);
   let prompt = `${promptSistem}\nIngatan:\n${konteks}\nBos: ${teksTanya}\nMavix:`;
 
-  // Kunci: kalau prompt lebih dari 350, potong konteks lagi, supaya sisa 150 untuk jawab
   if (hitungTokenKasat(prompt) > 350) {
     const kelebihan = hitungTokenKasat(prompt) - 350;
     const potongKonteks = Math.max(20, 250 - kelebihan);
@@ -280,13 +277,13 @@ async function cariDiLemari(teks, vec) {
     prompt = `${promptSistem}\nIngatan:\n${konteks}\nBos: ${teksTanya}\nMavix:`;
   }
 
+  if (!QWEN) return null;
   const out = await QWEN(prompt, { max_new_tokens: 150, temperature: 0.3 });
   let jawaban = out[0].generated_text.replace(prompt, '').trim();
 
   if (!jawaban) return null;
   const j = jawaban.toLowerCase();
   if (j.includes('password') || j.includes('rahasia') || j.includes('pin') || j.includes('rekening')) return null;
-  // Cek nyambung atau tidak, kalau pilih2 ada, cek kata penting
   if (pilih2.length) {
     const b = pilih2.map(p => p.ringkasan || (Array.isArray(p.isi) ? p.isi.join(" ") : p.isi)).join(' ').toLowerCase();
     const kataPenting = j.split(' ').filter(w => w.length > 4).slice(0, 3);
@@ -295,16 +292,16 @@ async function cariDiLemari(teks, vec) {
   return jawaban;
 }
 
-export function titikTerima(teks) {
+function titikTerima(teks) {
   if (!teks) return '';
   return teks.trim();
 }
 
-export async function titikPikir(teks) {
+async function titikPikir(teks) {
   return await DB.vecDari(teks);
 }
 
-export async function titikPilih(teks, scored) {
+async function titikPilih(teks, scored) {
   const top2 = [];
   for (const s of scored) {
     const isiLaci = s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi);
@@ -316,16 +313,29 @@ export async function titikPilih(teks, scored) {
   return top2.slice(0, 2);
 }
 
-export function titikJaga(jawaban, pilih2) {
+function titikJaga(jawaban, pilih2) {
   if (!jawaban) return null;
   const j = jawaban.toLowerCase();
   if (j.includes('password') || j.includes('rahasia') || j.includes('pin') || j.includes('rekening')) return null;
   return jawaban;
 }
 
-export async function manajerOffline(teks, ambilDariLemari) {
+async function manajerOffline(teks, ambilDariLemari) {
   const teksBersih = titikTerima(teks);
   if (!teksBersih) return null;
   const hasil = await otakKecil(teksBersih);
   return hasil;
 }
+
+window.otakKecil = otakKecil;
+window.simpanJawabanGroq = simpanJawabanGroq;
+window.titikTerima = titikTerima;
+window.titikPikir = titikPikir;
+window.titikPilih = titikPilih;
+window.titikJaga = titikJaga;
+window.manajerOffline = manajerOffline;
+window.cariDiLemari = cariDiLemari;
+window.MAVIX.otakKecil = otakKecil;
+window.MAVIX.simpanJawabanGroq = simpanJawabanGroq;
+window.MAVIX.manajerOffline = manajerOffline;
+window.MAVIX.loadMesin = loadMesin; 
