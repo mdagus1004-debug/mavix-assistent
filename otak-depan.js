@@ -8,12 +8,13 @@
 //          3. Bawa ke Groq: 6 obrolan + 2 ringkasan (ngobrol + fakta penting) ~2000 token/tanya
 //          4. Arah dari Otak Kecil itu PETUNJUK saja, bisa salah, Groq yang putusin akhir
 //          5. File ini TIDAK pasang window.tanyaKeMAVIX, yang pasang router.js
+//          6. Otak depan TIDAK bicara, yang bicara hanya suara.html / kirimKeOtak, supaya tidak dobel
 
 window.MAVIX = window.MAVIX || {};
 window.MAVIX.sedangProses = false;
 window.MAVIX.bicaraOlehDepan = false;
 
-const URL_SERVER = "https://mavix-assistant.onrender.com";
+const URL_SERVER = "";
 let idTanyaTerbaru = 0;
 let controllerAktif = null;
 let ringkasanKepala = "";
@@ -126,15 +127,6 @@ async function tanyaOnline(teksBos, maklumat) {
   controllerAktif = controllerSaya;
   const masihTerbaru = () => idSaya === idTanyaTerbaru;
   window.MAVIX.sedangProses = true;
-  const bicaraSekali = async (j) => {
-    if (!masihTerbaru()) return;
-    if (!j) return;
-    let teksSuara = typeof j === 'string' ? j : j.teks || j.tanyaBalik || "";
-    let gambar = typeof j === 'object' ? j.gambar : null;
-    if (gambar && typeof tampilkanGambar === 'function') tampilkanGambar(gambar);
-    if (!teksSuara) return;
-    if (typeof bicara === 'function') await bicara(teksSuara);
-  };
   try {
     if (!masihTerbaru()) return "";
     const riwayat = await ambilRiwayatUntukServer();
@@ -142,7 +134,7 @@ async function tanyaOnline(teksBos, maklumat) {
     const riwayatPendek = riwayat.slice(-6);
     const timerTimeout = setTimeout(() => { try { controllerSaya.abort(); } catch(e) {} }, 25000);
     try {
-      const res = await fetch(URL_SERVER + "/chat", {
+      const res = await fetch("/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pesan: teks, riwayat: riwayatPendek, ringkasan: ringkasanKepala, ringkasanFakta: ringkasanFakta, petunjuk: petunjuk, suara: window.MAVIX.suaraAktif || "vera" }),
@@ -155,7 +147,6 @@ async function tanyaOnline(teksBos, maklumat) {
       if (!jawaban) throw new Error("Jawaban kosong");
       try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
       try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
-      await bicaraSekali(jawaban);
       return jawaban;
     } finally {
       clearTimeout(timerTimeout);
@@ -165,7 +156,6 @@ async function tanyaOnline(teksBos, maklumat) {
     console.log("otak-depan error:", e);
     if (!masihTerbaru()) return "";
     const fallback = "Maaf Bos, saya lagi agak susah mikir. Coba ulangi ya Bos.";
-    await bicaraSekali(fallback);
     return fallback;
   } finally {
     if (masihTerbaru()) window.MAVIX.sedangProses = false;
