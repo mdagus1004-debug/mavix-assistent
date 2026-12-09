@@ -15,6 +15,7 @@ function getIngatan(nama){ return (window.MAVIX && window.MAVIX.ingatan && windo
 function getKalender(nama){ return (window.MAVIX && window.MAVIX.kalender && window.MAVIX.kalender[nama]) || window[nama] || (window.MAVIX && window.MAVIX[nama]) || null; }
 function getPipeline(){
   if (window.pipeline) return window.pipeline;
+  if (window.transformers && window.transformers.pipeline) return window.transformers.pipeline;
   if (window.Transformers && window.Transformers.pipeline) return window.Transformers.pipeline;
   if (window.XenovaTransformers && window.XenovaTransformers.pipeline) return window.XenovaTransformers.pipeline;
   return null;
