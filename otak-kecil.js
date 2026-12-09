@@ -5,9 +5,9 @@
 // BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
 // CATATAN ROUTER: File ini TIDAK pasang window.MAVIX sendiri, yang pasang router.js
 // CATATAN GAGAL: Kalau gagal, JANGAN balik null saja. Balik { gagal: true, arah, vec, skorTerdekat, dekat }
-// PERBAIKAN: loadMesin satu-satu pakai try/catch, kalau RERANKER gagal jangan matikan semua mesin
-// PERBAIKAN 2: RERANKER diganti ke Horizon-Labs/multilingual-reranker-small, sejenis madebyaris/rerank-indonesia
-// Multilingual 40+ bahasa termasuk Indonesia, file ONNX 268 MB, RAM 350-450 MB, jauh lebih kecil dari BGE v2-m3
+// PERBAIKAN FINAL BISA JALAN DI transformers 2.17.2:
+// - QWEN: Xenova/Qwen2.5-0.5B-Instruct 401 -> onnx-community/Qwen2.5-0.5B-Instruct
+// - RERANKER: Horizon modernbert tidak dikenal v2 -> Xenova/bge-reranker-base XLM-RoBERTa, dikenal v2, multilingual Indonesia, file 270 MB
 
 window.MAVIX = window.MAVIX || {};
 
@@ -40,7 +40,7 @@ async function loadMesin() {
   }
   if (!RERANKER) {
     try {
-      RERANKER = await pipeline('text-classification', 'Horizon-Labs/multilingual-reranker-small');
+      RERANKER = await pipeline('text-classification', 'Xenova/bge-reranker-base');
     } catch(e) {
       console.log("otak-kecil: RERANKER gagal, lanjut tanpa reranker:", e.message);
       RERANKER = null;
@@ -48,7 +48,7 @@ async function loadMesin() {
   }
   if (!QWEN) {
     try {
-      QWEN = await pipeline('text-generation', 'Xenova/Qwen2.5-0.5B-Instruct');
+      QWEN = await pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct');
     } catch(e) { console.log("otak-kecil: QWEN gagal:", e.message); }
   }
   if (EMBEDDER && DB_KECIL.setEmbedding) DB_KECIL.setEmbedding(async (teks) => {
