@@ -1,5 +1,7 @@
-// mulut.js - V12 - BICARA 3 LAPIS + PAUSE / LANJUT + GANTIAN
-// Lapis 1: APIPedia via server /suara -> Lapis 2: Edge langsung -> Lapis 3: HP speechSynthesis
+// mulut.js - V13 - BICARA 2 LAPIS, TANPA KUNCI API
+// Lapis 1: Server /suara (server yang pegang semua kunci: Edge + APIPedia)
+// Lapis 2: HP speechSynthesis (cadangan kalau server mati)
+// Di mulut TIDAK ada lagi API key, token Bing, atau kunci APIPedia
 // Sambung dengan telinga.js V20
 // ATURAN: bicara() saja yang bicara. pauseBicara() untuk pause, lanjutBicara() untuk lanjut.
 if (window.__MULUT_UDAH_LOAD) {
@@ -12,12 +14,9 @@ window.MAVIX.teksTerakhirDiomongin = window.MAVIX.teksTerakhirDiomongin || "";
 window.MAVIX.idBicara = window.MAVIX.idBicara || 0;
 window.MAVIX.sedangJeda = false;
 window.MAVIX.sedangPause = window.MAVIX.sedangPause || false;
-// Kunci suara. 'vera' = cewe, 'mavix' = cowok. Default awal vera + nempel terus.
-// PERBAIKAN: semua jadi 'vera' (1 R), sesuai file di GitHub dan suara.html
 let suaraDariSimpan = localStorage.getItem('suaraAktif') || window.MAVIX.suaraAktif || 'vera';
 if (String(suaraDariSimpan).toLowerCase() === 'verra') suaraDariSimpan = 'vera';
 window.MAVIX.suaraAktif = suaraDariSimpan;
-// Mode suara: 'kunci' = kekunci sampe dipanggil, 'gantian' = tiap habis ngomong 1x ganti
 window.MAVIX.modeSuara = localStorage.getItem('modeSuara') || window.MAVIX.modeSuara || 'kunci';
 
 const URL_ROBOT_MULUT = "https://mavix-assistant.onrender.com";
@@ -82,7 +81,6 @@ function pilihSuara(){
 }
 
 function setSuara(nama){
-  // PERBAIKAN: terima 'verra' lama, simpan jadi 'vera' baru
   let n = String(nama || '').toLowerCase();
   if (n === 'verra') n = 'vera';
   if (n === 'vera' || n === 'mavix'){
@@ -141,7 +139,8 @@ function mainkanBlobAudio(blob){
   });
 }
 
-async function bicaraAPIPedia(teks){
+// LAPIS 1: Minta ke server, server yang buat suara, server yang pegang kunci
+async function bicaraServer(teks){
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(()=> ctrl.abort(), 8000);
@@ -157,38 +156,12 @@ async function bicaraAPIPedia(teks){
     if (!blob || blob.size < 500) return false;
     return await mainkanBlobAudio(blob);
   } catch(e) {
-    console.log("LAPIS 1 APIPedia gagal, jatuh ke Edge:", e.message || e);
+    console.log("LAPIS 1 Server gagal, jatuh ke HP:", e.message || e);
     return false;
   }
 }
 
-async function bicaraEdge(teks){
-  try {
-    const voice = window.MAVIX.suaraAktif === 'mavix' ? 'id-ID-ArdiNeural' : 'id-ID-GadisNeural';
-    const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='id-ID'><voice name='" + voice + "'><prosody rate='0%' pitch='0%'>" + teks.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</prosody></voice></speak>";
-    const ctrl = new AbortController();
-    const timer = setTimeout(()=> ctrl.abort(), 8000);
-    const res = await fetch("https://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/ssml+xml",
-        "User-Agent": "Mozilla/5.0",
-        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3"
-      },
-      body: ssml,
-      signal: ctrl.signal
-    });
-    clearTimeout(timer);
-    if (!res.ok) return false;
-    const blob = await res.blob();
-    if (!blob || blob.size < 500) return false;
-    return await mainkanBlobAudio(blob);
-  } catch(e) {
-    console.log("LAPIS 2 Edge gagal, jatuh ke HP:", e.message || e);
-    return false;
-  }
-}
-
+// LAPIS 2: HP speechSynthesis, tidak perlu kunci, tidak perlu internet
 function bicaraHP(teks, isTerakhir) {
   return new Promise((resolve) => {
     try {
@@ -220,10 +193,7 @@ function bicaraHP(teks, isTerakhir) {
 }
 
 async function bicaraSatuKalimat(teks, isTerakhir){
-  let ok = await bicaraAPIPedia(teks);
-  if (ok) return true;
-  if (window.MAVIX.sedangPause) return true;
-  ok = await bicaraEdge(teks);
+  let ok = await bicaraServer(teks);
   if (ok) return true;
   if (window.MAVIX.sedangPause) return true;
   await bicaraHP(teks, isTerakhir);
