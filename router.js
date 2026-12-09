@@ -1,10 +1,11 @@
 // router.js - SATPAM TENGAH - SATU ALIRAN - VERSI WINDOW
-// Alur: Telinga -> Router -> Otak Kecil / Otak Depan -> Mulut
+// Alur: Telinga -> Router -> Fokus -> Router -> Otak Kecil / Otak Depan -> Mulut
 // Router TIDAK mikir sendiri, dia cuma putuskan lempar ke mana
-// 1. Coba Otak Kecil dulu
-// 2. Kalau Otak Kecil gagal, balik ke Router bawa arah + vektor
-// 3. Router lempar arah itu ke Otak Depan (Groq), biar tidak mulai dari nol
-// 4. Router yang titip simpan jawaban Groq ke Otak Kecil
+// 1. Cek Fokus dulu (pintu kaku)
+// 2. Coba Otak Kecil dulu
+// 3. Kalau Otak Kecil gagal, balik ke Router bawa arah + vektor
+// 4. Router lempar arah itu ke Otak Depan (Groq), biar tidak mulai dari nol
+// 5. Router yang titip simpan jawaban Groq ke Otak Kecil
 // Catatan: File ini PAKAI WINDOW, TIDAK pakai import / export
 
 window.MAVIX = window.MAVIX || {};
@@ -41,6 +42,27 @@ async function tanya(teksAsli) {
         return j || "";
       }
       return "";
+    }
+
+    // 0. FOKUS DULU - pintu kaku, kalau terkunci dia yang jawab
+    try {
+      const fnFokus = window.MAVIX.cekFokus || window.cekFokus || null;
+      if (typeof fnFokus === 'function') {
+        const hasilFokus = await fnFokus(teks);
+        if (hasilFokus) {
+          // Kalau Fokus bilang teruskan ke Otak Depan (jadwal terkunci), jangan jawab di sini, jatuh ke bawah
+          if (hasilFokus.teruskanKe === "otak-depan") {
+            // jatuh ke Otak Kecil / Otak Depan di bawah, tapi bawa info fokus
+          } else if (hasilFokus.teks) {
+            return hasilFokus.teks;
+          } else {
+            // Fokus sudah buka pintu tapi teks kosong, jangan lanjut ke Otak Kecil
+            return "";
+          }
+        }
+      }
+    } catch (e) {
+      console.log("router: fokus error:", e);
     }
 
     let hasilKecil = null;
