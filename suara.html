@@ -61,9 +61,10 @@ window.MAVIX.sedangJeda = false;
 window.MAVIX.mode = localStorage.getItem('modeMavix') || "NGOBROL";
 window.MAVIX.ekspresi = "diam";
 window.MAVIX.sedangKedip = false;
+window.MAVIX.suaraAktif = localStorage.getItem('suaraAktif') || 'mavix';
 ['senang','sedih','kaget','marah','takut','mikir','diam','ngantuk','tidur'].forEach(n=>{
   const a = new Image(); a.src = 'mavix-' + n + '.jpg';
-  const b = new Image(); b.src = 'verra-' + n + '.jpg';
+  const b = new Image(); b.src = 'vera-' + n + '.jpg';
 });
 </script>
 <script src="otak-ingatan.js"></script>
@@ -84,7 +85,8 @@ let mukaAktif = mukaEl;
 let timerBersih = null;
 function prefixKarakter(){
   const s = (window.MAVIX && window.MAVIX.suaraAktif) || 'mavix';
-  if (String(s).toLowerCase().includes('verra') || String(s).toLowerCase().includes('gadis')) return 'verra';
+  const low = String(s).toLowerCase();
+  if (low.includes('vera') || low.includes('verra') || low.includes('gadis')) return 'vera';
   return 'mavix';
 }
 function fileKarakter(nama){
@@ -103,6 +105,19 @@ function setVideoKarakter(videoEl, nama){
     try { videoEl.load(); } catch(e) {}
   }
 }
+// PERBAIKAN: video awal ikut karakter terakhir, bukan selalu mavix
+(function(){
+  const p = prefixKarakter();
+  if (p === 'vera'){
+    videoDiam.setAttribute('src', 'vera-diam.mp4');
+    videoDiam.setAttribute('poster', 'vera-diam.jpg');
+    videoBicara.setAttribute('src', 'vera-ngomong.mp4');
+    videoBicara.setAttribute('poster', 'vera-diam.jpg');
+    mukaEl.setAttribute('src', 'vera-diam.jpg');
+    mukaEl2.setAttribute('src', 'vera-diam.jpg');
+    try { videoDiam.load(); } catch(e) {}
+  }
+})();
 videoDiam.addEventListener('error', ()=>{ tampilGambar(fileKarakter('diam')); });
 videoBicara.addEventListener('error', ()=>{ tampilGambar(fileKarakter('diam')); });
 function bersihinYangLama(kecuali){
@@ -125,7 +140,7 @@ function tampilGambar(src){
     bersihinYangLama(baru);
   };
   imgCek.onerror = ()=>{
-    if (src !== 'mavix-diam.jpg' && src !== 'verra-diam.jpg') tampilGambar(fileKarakter('diam'));
+    if (src !== 'mavix-diam.jpg' && src !== 'vera-diam.jpg') tampilGambar(fileKarakter('diam'));
   };
   imgCek.src = src;
   if (imgCek.complete && imgCek.naturalWidth > 0) imgCek.onload();
@@ -219,7 +234,6 @@ document.addEventListener('mousemove', ()=>{ if (window.MAVIX.ekspresi !== 'tidu
 mulaiHitungTidur();
 </script>
 <script>
-// PERBAIKAN: URL server baru, bukan robot-py lagi
 const URL_ROBOT = "https://mavix-assistant.onrender.com";
 function banguninRobot(){
   fetch(URL_ROBOT).then(()=>console.log("Robot masih bangun")).catch(()=>console.log("Robot lagi dibangunin..."));
