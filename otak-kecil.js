@@ -1,13 +1,14 @@
 // otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN - VIA ROUTER.JS - VERSI WINDOW
 // Telinga -> Router -> Otak Kecil -> Otak Kecil manggil siapa
 // Anak buah: Sapaan, Syaraf, Ingatan, Kalender, DB Mesin
-// Mesin: 1 EMBEDDER + 1 RERANKER Indonesia + 1 QWEN
+// Mesin: 1 EMBEDDER + 1 RERANKER MMarco ringan + 1 QWEN
 // BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
 // CATATAN ROUTER: File ini TIDAK pasang window.MAVIX sendiri, yang pasang router.js
 // CATATAN GAGAL: Kalau gagal, JANGAN balik null saja. Balik { gagal: true, arah, vec, skorTerdekat, dekat }
-// PERBAIKAN FINAL BISA JALAN DI transformers 2.17.2:
-// - QWEN: Xenova/Qwen2.5-0.5B-Instruct 401 -> onnx-community/Qwen2.5-0.5B-Instruct
-// - RERANKER: Horizon modernbert tidak dikenal v2 -> Xenova/bge-reranker-base XLM-RoBERTa, dikenal v2, multilingual Indonesia, file 270 MB
+// PERBAIKAN FINAL BISA JALAN DI transformers 3.7.0 (suara.html sudah v3):
+// - QWEN: onnx-community/Qwen2.5-0.5B-Instruct + dtype q4f16, biar ambil model_q4f16.onnx, bukan decoder_model_merged_quantized.onnx yang lama
+// - RERANKER: BGE Base 270 MB berat -> Xenova/mmarco-mMiniLMv2-L12-H384-v1 119 MB ringan, kakaknya Aris, colokan sudah pas Chrome, RAM 200 MB
+// - EMBEDDER: Xenova/multilingual-e5-small + dtype quantized
 
 window.MAVIX = window.MAVIX || {};
 
@@ -35,12 +36,12 @@ async function loadMesin() {
   if (!pipeline) { console.log("otak-kecil: pipeline transformers belum ke-load"); return false; }
   if (!EMBEDDER) {
     try {
-      EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small');
+      EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small', { dtype: 'quantized' });
     } catch(e) { console.log("otak-kecil: EMBEDDER gagal:", e.message); }
   }
   if (!RERANKER) {
     try {
-      RERANKER = await pipeline('text-classification', 'Xenova/bge-reranker-base');
+      RERANKER = await pipeline('text-classification', 'Xenova/mmarco-mMiniLMv2-L12-H384-v1', { dtype: 'quantized' });
     } catch(e) {
       console.log("otak-kecil: RERANKER gagal, lanjut tanpa reranker:", e.message);
       RERANKER = null;
@@ -48,7 +49,7 @@ async function loadMesin() {
   }
   if (!QWEN) {
     try {
-      QWEN = await pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct');
+      QWEN = await pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct', { dtype: 'q4f16' });
     } catch(e) { console.log("otak-kecil: QWEN gagal:", e.message); }
   }
   if (EMBEDDER && DB_KECIL.setEmbedding) DB_KECIL.setEmbedding(async (teks) => {
