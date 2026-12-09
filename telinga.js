@@ -1,11 +1,12 @@
-// telinga.js - V20.4 - SEMUA KAYAK PAS DIAM - OUTPUT KE ROUTER.JS
+// telinga.js - V20.5 - SEMUA KAYAK PAS DIAM - OUTPUT KE ROUTER.JS - VERSI BUANG PAS DISELA
 // Cara pakai:
 // - MAVIX DIAM: TEKAN DAN TAHAN -> BICARA -> LEPAS -> KIRIM (denger dari 0ms)
-// - MAVIX BICARA: SENTUH -> PAUSE + DENGAR dari 0ms. Lepas <150ms = TETEP PAUSE. Lepas >150ms = POTONG + KIRIM
-// - MAVIX PAUSE: SENTUH -> DENGAR dari 0ms. Lepas <150ms = LANJUT. Lepas >150ms = POTONG + KIRIM
+// - MAVIX BICARA: SENTUH -> PAUSE + DENGAR dari 0ms. Lepas <150ms = TETEP PAUSE. Lepas >150ms = POTONG + BUANG + KIRIM, cerita lama langsung hilang, tidak disimpan, tidak bisa dilanjut
+// - MAVIX PAUSE: SENTUH -> DENGAR dari 0ms. Lepas <150ms = LANJUT. Lepas >150ms = POTONG + BUANG + KIRIM
 // UPDATE: + Deteksi "Panggil Vera / Mavix" -> kunci suara via setSuara() di mulut.js
 // UPDATE 2: Kalau cuma "Panggil Vera" doang, jawab "Iya Bos, Vera di sini" pakai suara baru
 // UPDATE 3 V20.4: + Deteksi "Gantian aja" -> mode gantian via setGantian() di mulut.js
+// UPDATE 4 V20.5: Pas disela >150ms, langsung BUANG, jangan simpan. audioServer.src = "" + ttsAbort.abort() + speechSynthesis.cancel()
 // UPDATE ROUTER: Output telinga HANYA ke window.MAVIX.router.tanya(), tidak ke otak langsung
 // Alur: Telinga -> Router (satpam) -> Otak Kecil (offline) / Otak Depan (online)
 
@@ -88,7 +89,6 @@ function mulaiUkurVolume(stream){
 }
 
 function matiinUkurVolume(){
-  // PERBAIKAN: pakai clearInterval, karena timer dibuat pakai setInterval
   try{ if(timerCekVolumeB) clearInterval(timerCekVolumeB); }catch(e){}
   timerCekVolumeB = null;
   try{ if(audioContextB) audioContextB.close(); }catch(e){}
@@ -134,7 +134,6 @@ function cekPanggilan(teks){
     console.log("TELINGA: Panggil Mavix -> kunci suara mavix");
     t = t.replace(/ panggil mavi[xks]? /g, " ").replace(/ panggil mavis /g, " ");
   }
-  // PERBAIKAN: semua jadi 'vera' (1 R), terima 'verra' sebagai ucapan saja, tapi simpan 'vera'
   if(t.includes(" panggil verra ") || t.includes(" panggil vera ") || t.includes(" panggil ferra ")){
     try { if (typeof setSuara === 'function') setSuara('vera');
     else if (window.MAVIX && typeof window.MAVIX.setSuara === 'function') window.MAVIX.setSuara('vera'); } catch(e) {}
@@ -224,6 +223,23 @@ function lanjutBicara() {
   console.log("MAVIX LANJUT cerita dari yang ke-pause");
 }
 
+// ===== FUNGSI BUANG SUARA - DIPAKAI PAS DISELA, LANGSUNG BUANG JANGAN SIMPAN =====
+function buangSuaraLangsung(){
+  try {
+    if (window.MAVIX.audioServer) {
+      try { window.MAVIX.audioServer.pause(); } catch(e) {}
+      try { window.MAVIX.audioServer.src = ""; } catch(e) {}
+      try { window.MAVIX.audioServer.load(); } catch(e) {}
+      window.MAVIX.audioServer = null;
+    }
+  } catch(e) {}
+  try {
+    if (window.MAVIX.ttsAbort) { try { window.MAVIX.ttsAbort.abort(); } catch(e) {} window.MAVIX.ttsAbort = null; }
+  } catch(e) {}
+  try { if (typeof stopBicara === 'function') stopBicara(); } catch(e) {}
+  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch(e) {}
+}
+
 // ===== V20.3: JALUR DENGAR SAMA BUAT SEMUA - DARI 0ms =====
 function mulaiDengarBaru(){
   if (sedangMendengar) return;
@@ -252,12 +268,12 @@ function potongLangsung(){
   baruSajaPause = false;
   window.MAVIX.sedangPause = false;
   window.MAVIX.sedangJeda = false;
-  try { if (window.MAVIX.audioServer) { window.MAVIX.audioServer.pause(); window.MAVIX.audioServer = null; } } catch(e) {}
-  if (typeof stopBicara === 'function') stopBicara();
-  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch(e) {}
+  // BUANG LANGSUNG, JANGAN SIMPAN - cerita lama langsung hilang
+  buangSuaraLangsung();
   window.MAVIX.sedangNgomong = false;
   window.MAVIX.terakhirBicara = Date.now();
   panggilGantiMukaTelinga('mikir');
+  console.log("TELINGA: Disela >150ms -> BUANG langsung, cerita lama hilang");
 }
 
 // ===== MULAI DENGAR - DIPANGGIL SAAT TOMBOL DITEKAN =====
@@ -333,7 +349,7 @@ function mulaiDengar() {
     timerNahan = setTimeout(function(){
       if (!sedangDitahan) return;
       if (!baruSajaPause) return;
-      console.log("Tahan >150ms saat bicara -> POTONG, mic udah jalan dari 0ms");
+      console.log("Tahan >150ms saat bicara -> POTONG + BUANG, mic udah jalan dari 0ms");
       baruSajaPause = false;
       potongLangsung();
     }, 150);
@@ -347,7 +363,7 @@ function mulaiDengar() {
     timerNahan = setTimeout(function(){
       if (!sedangDitahan) return;
       if (!sedangPause) return;
-      console.log("Tahan >150ms saat PAUSE -> POTONG, mic udah jalan dari 0ms");
+      console.log("Tahan >150ms saat PAUSE -> POTONG + BUANG, mic udah jalan dari 0ms");
       potongLangsung();
     }, 150);
     return;
@@ -388,7 +404,7 @@ function berhentiDengerin() {
   }
 
   if (baruSajaPause || sedangPause) {
-    console.log("Tahan >150ms -> POTONG dan dengar");
+    console.log("Tahan >150ms -> POTONG + BUANG dan dengar");
     potongLangsung();
   }
   baruSajaPause = false;
@@ -440,9 +456,8 @@ function potongBicara(autoDengerinLagi = false) {
   emberFinal = "";
   teksFinal = "";
   teksInterim = "";
-  try { if (window.MAVIX.audioServer) { window.MAVIX.audioServer.pause(); window.MAVIX.audioServer = null; } } catch(e) {}
-  if (typeof stopBicara === 'function') stopBicara();
-  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch(e) {}
+  // BUANG LANGSUNG, JANGAN SIMPAN
+  buangSuaraLangsung();
   try { if (recognition) recognition.stop(); } catch(e) {}
   matiinUkurVolume();
   window.MAVIX.sedangNgomong = false;
@@ -462,5 +477,6 @@ window.MAVIX.mulaiTelinga = mulaiDengar;
 window.MAVIX.potongBicara = potongBicara;
 window.MAVIX.pauseBicara = pauseBicara;
 window.MAVIX.lanjutBicara = lanjutBicara;
+window.MAVIX.buangSuara = buangSuaraLangsung;
 
 }
