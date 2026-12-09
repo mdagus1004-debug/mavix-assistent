@@ -68,11 +68,18 @@ window.MAVIX.suaraAktif = localStorage.getItem('suaraAktif') || 'mavix';
 });
 </script>
 <script type="module">
-import { pipeline } from "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2/+esm";
+import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.0/+esm";
+// PERBAIKAN 404 QWEN:
+// - v2 cari file lama decoder_model_merged_quantized.onnx, v3 cari file baru model_q4f16.onnx
+// - Matikan local, biar tidak cari ke onrender.com/models lagi, langsung ke HuggingFace
+env.allowLocalModels = false;
+env.allowRemoteModels = true;
+env.localModelPath = '';
+env.useBrowserCache = true;
 window.pipeline = pipeline;
-window.transformers = { pipeline: pipeline };
+window.transformers = { pipeline: pipeline, env: env };
 window.MAVIX = window.MAVIX || {};
-console.log("transformers module ke-load");
+console.log("transformers v3 ke-load");
 </script>
 <script src="db-mesin.js"></script>
 <script src="ingatan-fungsi.js"></script>
