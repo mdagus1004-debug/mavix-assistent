@@ -3,8 +3,8 @@
 // - MAVIX DIAM: TEKAN DAN TAHAN -> BICARA -> LEPAS -> KIRIM (denger dari 0ms)
 // - MAVIX BICARA: SENTUH -> PAUSE + DENGAR dari 0ms. Lepas <150ms = TETEP PAUSE. Lepas >150ms = POTONG + KIRIM
 // - MAVIX PAUSE: SENTUH -> DENGAR dari 0ms. Lepas <150ms = LANJUT. Lepas >150ms = POTONG + KIRIM
-// UPDATE: + Deteksi "Panggil Verra / Mavix" -> kunci suara via setSuara() di mulut.js
-// UPDATE 2: Kalau cuma "Panggil Verra" doang, jawab "Iya Bos, Verra di sini" pakai suara baru
+// UPDATE: + Deteksi "Panggil Vera / Mavix" -> kunci suara via setSuara() di mulut.js
+// UPDATE 2: Kalau cuma "Panggil Vera" doang, jawab "Iya Bos, Vera di sini" pakai suara baru
 // UPDATE 3 V20.4: + Deteksi "Gantian aja" -> mode gantian via setGantian() di mulut.js
 // UPDATE ROUTER: Output telinga HANYA ke window.MAVIX.router.tanya(), tidak ke otak langsung
 // Alur: Telinga -> Router (satpam) -> Otak Kecil (offline) / Otak Depan (online)
@@ -29,8 +29,8 @@ var timerJedaDiam = null;
 var waktuTekan = 0;
 var timerNahan = null;
 var sedangPause = false;
-var baruSajaPause = false; // V20.3: baru aja di-pause di mulaiDengar
-var sedangPauseAwal = false; // V20.3: inget posisi awal pas sentuh 0ms
+var baruSajaPause = false;
+var sedangPauseAwal = false;
 
 // Kunci anti-double kirim
 var terakhirDikirimTeks = "";
@@ -42,7 +42,7 @@ window.MAVIX.teksTerakhirDidengar = window.MAVIX.teksTerakhirDidengar || "";
 window.MAVIX.emosiSuaraTerakhir = window.MAVIX.emosiSuaraTerakhir || null;
 window.MAVIX.volumeTerakhir = 0;
 window.MAVIX.sedangPause = false;
-window.MAVIX.panggilanTerakhir = null; // TAMBAH: inget siapa yang baru dipanggil
+window.MAVIX.panggilanTerakhir = null;
 
 var audioContextB = null;
 var analyserB = null;
@@ -88,7 +88,8 @@ function mulaiUkurVolume(stream){
 }
 
 function matiinUkurVolume(){
-  try{ if(timerCekVolumeB) clearTimeout(timerCekVolumeB); }catch(e){}
+  // PERBAIKAN: pakai clearInterval, karena timer dibuat pakai setInterval
+  try{ if(timerCekVolumeB) clearInterval(timerCekVolumeB); }catch(e){}
   timerCekVolumeB = null;
   try{ if(audioContextB) audioContextB.close(); }catch(e){}
   audioContextB = null;
@@ -112,13 +113,12 @@ function filterTelinga(teks){
   return teks;
 }
 
-// TAMBAH 1: Cek panggilan Verra / Mavix / Gantian -> kunci suara di mulut.js
+// TAMBAH 1: Cek panggilan Vera / Mavix / Gantian -> kunci suara di mulut.js
 function cekPanggilan(teks){
   if(!teks) return "";
   var t = " " + filterTelinga(teks) + " ";
   window.MAVIX.panggilanTerakhir = null;
 
-  // V20.4: Gantian dulu, biar "gantian aja panggil verra" gak kelewat
   if(t.includes(" gantian aja ") || t.includes(" gantian ") || t.includes(" ganti gantian ") || t.includes(" ganti ganti ") || t.includes(" gantian ya ") || t.includes(" ganti gantian ya ")){
     try { if (typeof setGantian === 'function') setGantian();
     else if (window.MAVIX && typeof window.MAVIX.setGantian === 'function') window.MAVIX.setGantian(); } catch(e) {}
@@ -127,7 +127,6 @@ function cekPanggilan(teks){
     t = t.replace(/ ganti gantian ya /g, " ").replace(/ ganti gantian /g, " ").replace(/ gantian aja /g, " ").replace(/ gantian ya /g, " ").replace(/ gantian /g, " ").replace(/ ganti ganti /g, " ");
   }
 
-  // Cek Mavix dulu, biar "panggil mavix" gak ketelen verra kalau keucap bareng
   if(t.includes(" panggil mavix ") || t.includes(" panggil mavis ") || t.includes(" panggil mavik ") || t.includes(" panggil mavi ")){
     try { if (typeof setSuara === 'function') setSuara('mavix');
     else if (window.MAVIX && typeof window.MAVIX.setSuara === 'function') window.MAVIX.setSuara('mavix'); } catch(e) {}
@@ -135,11 +134,12 @@ function cekPanggilan(teks){
     console.log("TELINGA: Panggil Mavix -> kunci suara mavix");
     t = t.replace(/ panggil mavi[xks]? /g, " ").replace(/ panggil mavis /g, " ");
   }
+  // PERBAIKAN: semua jadi 'vera' (1 R), terima 'verra' sebagai ucapan saja, tapi simpan 'vera'
   if(t.includes(" panggil verra ") || t.includes(" panggil vera ") || t.includes(" panggil ferra ")){
-    try { if (typeof setSuara === 'function') setSuara('verra');
-    else if (window.MAVIX && typeof window.MAVIX.setSuara === 'function') window.MAVIX.setSuara('verra'); } catch(e) {}
-    window.MAVIX.panggilanTerakhir = 'verra';
-    console.log("TELINGA: Panggil Verra -> kunci suara verra");
+    try { if (typeof setSuara === 'function') setSuara('vera');
+    else if (window.MAVIX && typeof window.MAVIX.setSuara === 'function') window.MAVIX.setSuara('vera'); } catch(e) {}
+    window.MAVIX.panggilanTerakhir = 'vera';
+    console.log("TELINGA: Panggil Vera -> kunci suara vera");
     t = t.replace(/ panggil (verra|vera|ferra) /g, " ");
   }
   return filterTelinga(t);
@@ -163,10 +163,6 @@ function kirimHasilKeOtak(teksMasuk){
 
   if (!teks) return;
 
-  // Cek panggilan dulu, baru kirim sisa teks ke router
-  // "panggil verra ceritain..." -> kunci verra, router terima "ceritain..."
-  // "panggil verra" doang -> kunci verra, sisa kosong, jawab langsung pakai suara baru
-  // "gantian aja" doang -> mode gantian, jawab langsung
   teks = cekPanggilan(teks);
   if (!teks) {
     var siapa = window.MAVIX.panggilanTerakhir;
@@ -177,7 +173,7 @@ function kirimHasilKeOtak(teksMasuk){
     if (siapa && typeof bicara === 'function') {
       console.log("TELINGA: Cuma panggilan, jawab langsung pakai suara baru:", siapa);
       if (siapa === 'gantian') bicara("Oke Bos, sekarang gantian ya");
-      else bicara(siapa === 'verra' ? "Iya Bos, Verra di sini" : "Iya Bos, Mavix di sini");
+      else bicara(siapa === 'vera' ? "Iya Bos, Vera di sini" : "Iya Bos, Mavix di sini");
     } else {
       console.log("TELINGA: Cuma panggilan, suara udah kekunci, gak kirim ke router");
     }
@@ -199,7 +195,6 @@ function kirimHasilKeOtak(teksMasuk){
   teksFinal = "";
   teksInterim = "";
 
-  // OUTPUT HANYA KE ROUTER - Router yang putuskan ke Otak Kecil / Otak Depan
   if (window.MAVIX.router && typeof window.MAVIX.router.tanya === 'function') {
     window.MAVIX.router.tanya(teks).catch(function(e){ console.log("telinga -> router error:", e); });
   } else {
@@ -252,7 +247,6 @@ function mulaiDengarBaru(){
   } catch(e) { sedangMendengar = false; sedangDitahan = false; console.log("mic gagal start:", e.message); }
 }
 
-// V20.3: Potong suara MAVIX aja, JANGAN hapus ember. Ember itu omongan BARU kamu dari 0ms.
 function potongLangsung(){
   sedangPause = false;
   baruSajaPause = false;
@@ -328,11 +322,9 @@ function mulaiDengar() {
   if (timerNahan) clearTimeout(timerNahan);
   timerNahan = null;
 
-  // V20.3: Inget posisi awal
   sedangPauseAwal = sedangPause;
   var lagiNgomongAwal = window.MAVIX.sedangNgomong && !sedangPause;
 
-  // ===== V20.3: KASUS 1 - MAVIX LAGI BICARA & BELUM PAUSE =====
   if (lagiNgomongAwal) {
     pauseBicara();
     baruSajaPause = true;
@@ -348,7 +340,6 @@ function mulaiDengar() {
     return;
   }
 
-  // ===== V20.3: KASUS 2 - MAVIX LAGI PAUSE =====
   if (sedangPause) {
     baruSajaPause = false;
     sedangDitahan = true;
@@ -362,7 +353,6 @@ function mulaiDengar() {
     return;
   }
 
-  // ===== V20.3: KASUS 3 - MAVIX DIAM =====
   mulaiDengarBaru();
 }
 
@@ -374,7 +364,6 @@ function berhentiDengerin() {
   if (timerNahan) clearTimeout(timerNahan);
   timerNahan = null;
 
-  // ===== V20.3: Lepas <150ms = KLIK, buang omongan, balik ke posisi awal =====
   if (lamaTahan < 150) {
     console.log("Lepas <150ms -> KLIK, buang omongan. Lama tahan:", lamaTahan);
     sedangDitahan = false;
@@ -398,7 +387,6 @@ function berhentiDengerin() {
     return;
   }
 
-  // ===== V20.3: Lepas >150ms = TAHAN, kirim. Sama buat semua kasus =====
   if (baruSajaPause || sedangPause) {
     console.log("Tahan >150ms -> POTONG dan dengar");
     potongLangsung();
