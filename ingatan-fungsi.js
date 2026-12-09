@@ -6,7 +6,7 @@
 // BUDGET 500: Konteks 350 + Sisa 150 untuk jawab = 500, profil 30 token
 
 window.MAVIX = window.MAVIX || {};
-const DB = window.MAVIX.DB || window.DB || {};
+const DB_INGATAN = window.MAVIX.DB || window.DB || {};
 
 const DAFTAR_LACI = ["preferensi", "hubungan", "peristiwa", "pengetahuan", "instruksi", "koreksi"];
 
@@ -62,19 +62,19 @@ function ambilTarget(teks) {
 async function cariLaciPalingMirip(teks, vec) {
   if (!vec) return { laci: "pengetahuan", skor: 0 };
   let terbaik = { laci: "pengetahuan", skor: 0 };
-  const semuaLaci = await DB.ambilSemuaLaci();
+  const semuaLaci = await DB_INGATAN.ambilSemuaLaci();
   for (let l of semuaLaci) {
     if (!l.vec) continue;
-    const s = DB.cosine(vec, l.vec);
+    const s = DB_INGATAN.cosine(vec, l.vec);
     const namaLaci = normalisasiLaci(l.topik || l.laci || "pengetahuan");
     if (s > terbaik.skor) terbaik = { laci: namaLaci, skor: s };
   }
   try {
-    if (DB.ambilSemuaProfil) {
-      const semuaProfil = await DB.ambilSemuaProfil();
+    if (DB_INGATAN.ambilSemuaProfil) {
+      const semuaProfil = await DB_INGATAN.ambilSemuaProfil();
       for (let p of semuaProfil || []) {
         if (!p.vec) continue;
-        const s = DB.cosine(vec, p.vec);
+        const s = DB_INGATAN.cosine(vec, p.vec);
         const namaLaci = normalisasiLaci(p.topik || p.laci || "identitas");
         if (s > terbaik.skor) terbaik = { laci: namaLaci, skor: s };
       }
@@ -91,8 +91,8 @@ async function cariLaciPalingMirip(teks, vec) {
     koreksi: "bukan kopi tapi teh tadi salah jangan ulangi lagi yang benar itu teh"
   };
   for (let k of Object.keys(contohLaci)) {
-    const v = await DB.vecDari(contohLaci[k]);
-    const s = DB.cosine(vec, v);
+    const v = await DB_INGATAN.vecDari(contohLaci[k]);
+    const s = DB_INGATAN.cosine(vec, v);
     if (s > terbaik.skor) terbaik = { laci: k, skor: s };
   }
   if (terbaik.skor < 0.6) return { laci: "pengetahuan", skor: terbaik.skor };
@@ -107,25 +107,25 @@ async function bedahPerintah(teks, vec) {
   if (DAFTAR_PROFIL.includes(laciBaru)) {
     let lama = [];
     try {
-      if (DB.ambilProfil) lama = await DB.ambilProfil(laciBaru);
-      else lama = await DB.ambilCatatan(laciBaru);
+      if (DB_INGATAN.ambilProfil) lama = await DB_INGATAN.ambilProfil(laciBaru);
+      else lama = await DB_INGATAN.ambilCatatan(laciBaru);
     } catch (e) { lama = []; }
     if (!Array.isArray(lama)) lama = [];
     if (lama.some(x => samaNilai(x, bersih))) return null;
     lama.push(bersih);
     if (laciBaru === "identitas" && lama.length > 1) lama = lama.slice(-1);
     if (laciBaru === "orang" && lama.length > 20) lama = lama.slice(-20);
-    if (DB.simpanProfil) await DB.simpanProfil(laciBaru, lama);
-    else await DB.simpanLaci(laciBaru, lama);
+    if (DB_INGATAN.simpanProfil) await DB_INGATAN.simpanProfil(laciBaru, lama);
+    else await DB_INGATAN.simpanLaci(laciBaru, lama);
     return "Siap Bos, sudah disimpan di " + laciBaru + ".";
   }
-  let lama = await DB.ambilCatatan(laciBaru);
+  let lama = await DB_INGATAN.ambilCatatan(laciBaru);
   if (!Array.isArray(lama)) lama = [];
   if (!lama.some(x => samaNilai(x, bersih))) {
     lama.push(bersih);
     if (laciBaru === "pengetahuan" && lama.length > 20) lama = lama.slice(-20);
     if (laciBaru === "hubungan" && lama.length > 20) lama = lama.slice(-20);
-    await DB.simpanLaci(laciBaru, lama);
+    await DB_INGATAN.simpanLaci(laciBaru, lama);
     return "Siap Bos, sudah disimpan.";
   }
   return null;
@@ -141,23 +141,23 @@ async function perintahLemari(teks, vec) {
   if (!adaUbah && !adaHapus && !adaLupakan && !adaTambah) return null;
 
   const target = ambilTarget(teks);
-  const targetBersih = DB.teksBersih ? DB.teksBersih(target) : target.toLowerCase().trim();
+  const targetBersih = DB_INGATAN.teksBersih ? DB_INGATAN.teksBersih(target) : target.toLowerCase().trim();
   const { laci } = await cariLaciPalingMirip(teks, vec);
   const laciBaru = normalisasiLaci(laci);
 
   const ambilIsi = async (l) => {
     if (DAFTAR_PROFIL.includes(l)) {
-      if (DB.ambilProfil) return await DB.ambilProfil(l);
-      return await DB.ambilCatatan(l);
+      if (DB_INGATAN.ambilProfil) return await DB_INGATAN.ambilProfil(l);
+      return await DB_INGATAN.ambilCatatan(l);
     }
-    return await DB.ambilCatatan(l);
+    return await DB_INGATAN.ambilCatatan(l);
   };
   const simpanIsi = async (l, isi) => {
     if (DAFTAR_PROFIL.includes(l)) {
-      if (DB.simpanProfil) return await DB.simpanProfil(l, isi);
-      return await DB.simpanLaci(l, isi);
+      if (DB_INGATAN.simpanProfil) return await DB_INGATAN.simpanProfil(l, isi);
+      return await DB_INGATAN.simpanLaci(l, isi);
     }
-    return await DB.simpanLaci(l, isi);
+    return await DB_INGATAN.simpanLaci(l, isi);
   };
 
   let lama = await ambilIsi(laciBaru);
@@ -169,19 +169,19 @@ async function perintahLemari(teks, vec) {
       let isi = await ambilIsi(l);
       if (!Array.isArray(isi)) continue;
       isi = isi.filter(x => {
-        const xb = DB.teksBersih ? DB.teksBersih(x) : String(x).toLowerCase();
+        const xb = DB_INGATAN.teksBersih ? DB_INGATAN.teksBersih(x) : String(x).toLowerCase();
         return !xb.includes(targetBersih) && !targetBersih.includes(xb);
       });
       await simpanIsi(l, isi);
     }
     for (let lLama of Object.keys(PETA_LAMA_KE_BARU)) {
-      let isiLama = await DB.ambilCatatan(lLama);
+      let isiLama = await DB_INGATAN.ambilCatatan(lLama);
       if (Array.isArray(isiLama) && isiLama.length) {
         isiLama = isiLama.filter(x => {
-          const xb = DB.teksBersih ? DB.teksBersih(x) : String(x).toLowerCase();
+          const xb = DB_INGATAN.teksBersih ? DB_INGATAN.teksBersih(x) : String(x).toLowerCase();
           return !xb.includes(targetBersih);
         });
-        await DB.simpanLaci(lLama, isiLama);
+        await DB_INGATAN.simpanLaci(lLama, isiLama);
       }
     }
     return "Siap Bos, sudah dilupakan.";
@@ -189,7 +189,7 @@ async function perintahLemari(teks, vec) {
   if (adaHapus) {
     if (!targetBersih) return "Siap Bos, mau hapus apa Bos?";
     lama = lama.filter(x => {
-      const xb = DB.teksBersih ? DB.teksBersih(x) : String(x).toLowerCase();
+      const xb = DB_INGATAN.teksBersih ? DB_INGATAN.teksBersih(x) : String(x).toLowerCase();
       return !xb.includes(targetBersih);
     });
     await simpanIsi(laciBaru, lama);
