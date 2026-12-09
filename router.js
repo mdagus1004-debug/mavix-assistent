@@ -1,25 +1,20 @@
-// router.js - SATPAM TENGAH - SATU ALIRAN
+// router.js - SATPAM TENGAH - SATU ALIRAN - VERSI WINDOW
 // Alur: Telinga -> Router -> Otak Kecil / Otak Depan -> Mulut
 // Router TIDAK mikir sendiri, dia cuma putuskan lempar ke mana
-// 1. Coba Otak Kecil dulu (Embedder + Reranker + Qwen)
+// 1. Coba Otak Kecil dulu
 // 2. Kalau Otak Kecil gagal, balik ke Router bawa arah + vektor
 // 3. Router lempar arah itu ke Otak Depan (Groq), biar tidak mulai dari nol
 // 4. Router yang titip simpan jawaban Groq ke Otak Kecil
-// Catatan: File ini MODULE, load di HTML pakai type="module"
-
-import { otakKecil, simpanJawabanGroq } from './otak-kecil.js';
-import * as DB from './db-mesin.js';
+// Catatan: File ini PAKAI WINDOW, TIDAK pakai import / export
 
 window.MAVIX = window.MAVIX || {};
 
 let sedangJalan = false;
 
-// Ambil arah dari ucapan Bos, tanpa panggil Qwen lagi
-// Ini untuk jaga-jaga kalau Otak Kecil balik tangan kosong (file lama)
-// Arah = kata kunci + vektor, bukan jawaban
 async function ambilArahDarurat(teks) {
   try {
-    const vec = await DB.vecDari(teks);
+    const DB = window.MAVIX.DB || window.DB || null;
+    const vec = DB && DB.vecDari ? await DB.vecDari(teks) : null;
     const t = teks.toLowerCase();
     let arah = "umum";
     if (t.includes("jadwal") || t.includes("besok") || t.includes("lusa") || t.includes("jam") || t.includes("ingatkan") || t.includes("tanggal")) arah = "jadwal";
@@ -32,8 +27,6 @@ async function ambilArahDarurat(teks) {
   }
 }
 
-// Fungsi utama Router, dipanggil Telinga
-// Dipanggil lewat HTML: window.MAVIX.router.tanya(teks)
 async function tanya(teksAsli) {
   if (!teksAsli) return "";
   const teks = String(teksAsli).trim();
@@ -42,8 +35,6 @@ async function tanya(teksAsli) {
   sedangJalan = true;
 
   try {
-    // Kalau lagi tahan jadwal (hapus / edit), jangan lewat Otak Kecil
-    // Langsung ke Otak Depan, dia yang urus tahan jadwal
     if (window.MAVIX.tahanJadwal && window.MAVIX.tahanJadwal.sudahMasuk) {
       if (typeof window.MAVIX.tanyaOnline === 'function') {
         const j = await window.MAVIX.tanyaOnline(teks, null);
@@ -52,23 +43,20 @@ async function tanya(teksAsli) {
       return "";
     }
 
-    // LANGKAH 1: Coba Otak Kecil dulu
     let hasilKecil = null;
     let maklumatGagal = null;
     try {
-      hasilKecil = await otakKecil(teks);
+      const fnKecil = window.MAVIX.otakKecil || window.otakKecil || null;
+      if (typeof fnKecil === 'function') hasilKecil = await fnKecil(teks);
     } catch (e) {
       console.log("router: otak kecil error:", e);
       hasilKecil = null;
     }
 
-    // Otak Kecil berhasil jawab
     if (hasilKecil && hasilKecil.teks) {
       return hasilKecil.teks;
     }
 
-    // Otak Kecil gagal, tapi bawa maklumat (file otak-kecil baru)
-    // Bentuknya: { gagal: true, arah, vec, skorTerdekat, dekat }
     if (hasilKecil && hasilKecil.gagal) {
       maklumatGagal = {
         arah: hasilKecil.arah || "umum",
@@ -79,14 +67,11 @@ async function tanya(teksAsli) {
       };
     }
 
-    // Kalau Otak Kecil balik null / tanyaBalik saja, kita ambil arah darurat
-    // Biar Otak Depan tidak mulai dari nol
     if (!maklumatGagal) {
       maklumatGagal = await ambilArahDarurat(teks);
       maklumatGagal.alasanGagal = hasilKecil && hasilKecil.tanyaBalik ? "tanya-balik" : "null";
     }
 
-    // LANGKAH 2: Lempar ke Otak Depan (Groq) + bawa maklumat
     if (typeof window.MAVIX.tanyaOnline !== 'function') {
       return "Maaf Bos, otak depan belum siap.";
     }
@@ -94,10 +79,14 @@ async function tanya(teksAsli) {
     const jawabanDepan = await window.MAVIX.tanyaOnline(teks, maklumatGagal);
     if (!jawabanDepan) return "";
 
-    // Titip simpan: user + jawaban Groq, biar obrolan tidak hilang
-    // Otak Depan TIDAK simpan sendiri, Router yang titip ke Otak Kecil
-    try { await DB.simpanChat(teks, "user"); } catch (e) {}
-    try { await simpanJawabanGroq(jawabanDepan); } catch (e) {}
+    try {
+      const DB = window.MAVIX.DB || window.DB || null;
+      if (DB && DB.simpanChat) await DB.simpanChat(teks, "user");
+    } catch (e) {}
+    try {
+      const fnSimpan = window.MAVIX.simpanJawabanGroq || window.simpanJawabanGroq || null;
+      if (typeof fnSimpan === 'function') await fnSimpan(jawabanDepan);
+    } catch (e) {}
 
     return jawabanDepan;
 
@@ -117,14 +106,6 @@ async function mulaiRouter() {
   } catch (e) {}
 }
 
-// Pasang ke window, biar Telinga + HTML bisa panggil
-window.MAVIX.router = {
-  tanya: tanya,
-  mulai: mulaiRouter
-};
-
-// Biar kode lama tetap jalan, tanyaKeMAVIX sekarang = Router, bukan Otak Depan langsung
+window.MAVIX.router = { tanya: tanya, mulai: mulaiRouter };
 window.tanyaKeMAVIX = tanya;
 window.MAVIX.tanyaKeMAVIX = tanya;
-
-export { tanya, mulaiRouter };
