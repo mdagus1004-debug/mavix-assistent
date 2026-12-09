@@ -4,6 +4,7 @@
 // Di mulut TIDAK ada lagi API key, token Bing, atau kunci APIPedia
 // Sambung dengan telinga.js V20
 // ATURAN: bicara() saja yang bicara. pauseBicara() untuk pause, lanjutBicara() untuk lanjut.
+// SUARA DISIMPAN DI localStorage: suaraAktif + modeSuara, supaya ingat pilihan terakhir Bos
 if (window.__MULUT_UDAH_LOAD) {
   console.log("mulut.js udah ke-load, skip yang kedua");
 } else {
@@ -14,7 +15,7 @@ window.MAVIX.teksTerakhirDiomongin = window.MAVIX.teksTerakhirDiomongin || "";
 window.MAVIX.idBicara = window.MAVIX.idBicara || 0;
 window.MAVIX.sedangJeda = false;
 window.MAVIX.sedangPause = window.MAVIX.sedangPause || false;
-let suaraDariSimpan = localStorage.getItem('suaraAktif') || window.MAVIX.suaraAktif || 'vera';
+let suaraDariSimpan = localStorage.getItem('suaraAktif') || window.MAVIX.suaraAktif || 'mavix';
 if (String(suaraDariSimpan).toLowerCase() === 'verra') suaraDariSimpan = 'vera';
 window.MAVIX.suaraAktif = suaraDariSimpan;
 window.MAVIX.modeSuara = localStorage.getItem('modeSuara') || window.MAVIX.modeSuara || 'kunci';
@@ -88,6 +89,7 @@ function setSuara(nama){
     window.MAVIX.modeSuara = 'kunci';
     try { localStorage.setItem('suaraAktif', n); localStorage.setItem('modeSuara', 'kunci'); } catch(e) {}
     console.log("MULUT KUNCI SUARA:", n);
+    try { if (typeof gantiMuka === 'function') gantiMuka('diam'); } catch(e) {}
   }
 }
 function setGantian(){
@@ -100,6 +102,7 @@ function gantiSetelahBicara(){
   window.MAVIX.suaraAktif = (window.MAVIX.suaraAktif === 'vera') ? 'mavix' : 'vera';
   try { localStorage.setItem('suaraAktif', window.MAVIX.suaraAktif); } catch(e) {}
   console.log("MULUT GANTIAN -> sekarang:", window.MAVIX.suaraAktif);
+  try { if (typeof gantiMuka === 'function') gantiMuka('diam'); } catch(e) {}
 }
 
 function stopAudioLapis(){
