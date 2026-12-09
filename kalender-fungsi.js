@@ -5,7 +5,7 @@
 // BUDGET 500: jadwal + tugas 0 token ke Qwen, cuma dibaca Manajer 30 token saja - v8
 
 window.MAVIX = window.MAVIX || {};
-const DB = window.MAVIX.DB || window.DB || {};
+const DB_KALENDER = window.MAVIX.DB || window.DB || {};
 
 const DAFTAR_BULAN_NAMA = ["","januari","februari","maret","april","mei","juni","juli","agustus","september","oktober","november","desember"];
 const DAFTAR_HARI = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -143,22 +143,22 @@ async function perintahKalender(teksAsli, vec) {
     let hapusTugas = 0;
     let hapusJadwal = 0;
     try {
-      if (DB.ambilSemuaTugas) {
-        const semuaTugas = await DB.ambilSemuaTugas();
+      if (DB_KALENDER.ambilSemuaTugas) {
+        const semuaTugas = await DB_KALENDER.ambilSemuaTugas();
         for (let tg of semuaTugas) {
           const keg = String(tg.kegiatan || "").toLowerCase();
           if (target && target.length >= 2 && (keg.includes(target) || target.includes(keg))) {
-            await DB.hapusTugas(tg.id); hapusTugas++;
+            await DB_KALENDER.hapusTugas(tg.id); hapusTugas++;
           }
         }
       }
     } catch (e) {}
     try {
-      const semuaJadwal = await DB.ambilSemuaJadwal();
+      const semuaJadwal = await DB_KALENDER.ambilSemuaJadwal();
       for (let j of semuaJadwal) {
         const kegJ = String(j.kegiatan || "").toLowerCase();
         if (target && target.length >= 2 && (kegJ.includes(target) || target.includes(kegJ))) {
-          await DB.hapusJadwal(j.id); hapusJadwal++;
+          await DB_KALENDER.hapusJadwal(j.id); hapusJadwal++;
         }
       }
     } catch (e) {}
@@ -166,7 +166,7 @@ async function perintahKalender(teksAsli, vec) {
   }
 
   if (t.includes("hapus") || t.includes("batal")) {
-    const semua = await DB.ambilSemuaJadwal();
+    const semua = await DB_KALENDER.ambilSemuaJadwal();
     const targetKegiatan = ambilKegiatanHapus(t);
     const targetTgl = pecahTanggalDariTeks(t);
     let hapusCount = 0;
@@ -174,21 +174,21 @@ async function perintahKalender(teksAsli, vec) {
       const kegJ = String(j.kegiatan || "").toLowerCase();
       let cocokKegiatan = true;
       if (targetKegiatan && targetKegiatan.length >= 2) {
-        cocokKegiatan = kegJ.includes(targetKegiatan) || targetKegiatan.includes(kegJ) || (vec && j.vec && DB.cosine(vec, j.vec) > 0.85);
+        cocokKegiatan = kegJ.includes(targetKegiatan) || targetKegiatan.includes(kegJ) || (vec && j.vec && DB_KALENDER.cosine(vec, j.vec) > 0.85);
       }
       let cocokTanggal = true;
       if (targetTgl) {
         cocokTanggal = (Number(j.tanggal) === targetTgl.tanggal && Number(j.bulan) === targetTgl.bulan && Number(j.tahun) === targetTgl.tahun);
       }
-      if (cocokKegiatan && cocokTanggal) { await DB.hapusJadwal(j.id); hapusCount++; }
+      if (cocokKegiatan && cocokTanggal) { await DB_KALENDER.hapusJadwal(j.id); hapusCount++; }
     }
     try {
-      if (DB.ambilSemuaTugas) {
-        const semuaTugas = await DB.ambilSemuaTugas();
+      if (DB_KALENDER.ambilSemuaTugas) {
+        const semuaTugas = await DB_KALENDER.ambilSemuaTugas();
         for (let tg of semuaTugas) {
           const keg = String(tg.kegiatan || "").toLowerCase();
           if (targetKegiatan && targetKegiatan.length >= 2 && (keg.includes(targetKegiatan) || targetKegiatan.includes(keg))) {
-            await DB.hapusTugas(tg.id); hapusCount++;
+            await DB_KALENDER.hapusTugas(tg.id); hapusCount++;
           }
         }
       }
@@ -199,8 +199,8 @@ async function perintahKalender(teksAsli, vec) {
 
   if (t.includes("ada tugas") || t.includes("tugas apa") || t.includes("apa tugas")) {
     try {
-      if (DB.ambilSemuaTugas) {
-        const semuaTugas = await DB.ambilSemuaTugas();
+      if (DB_KALENDER.ambilSemuaTugas) {
+        const semuaTugas = await DB_KALENDER.ambilSemuaTugas();
         if (!semuaTugas.length) return "Gak ada tugas Bos.";
         const list = semuaTugas.slice(0, 3).map(tg => tg.kegiatan + " (" + (tg.status || "belum") + ")").join(", ");
         return "Ada Bos: " + list;
@@ -210,7 +210,7 @@ async function perintahKalender(teksAsli, vec) {
   }
 
   if (t.includes("ada jadwal") || t.includes("jadwal apa") || t.includes("apa jadwal")) {
-    const semua = await DB.ambilSemuaJadwal();
+    const semua = await DB_KALENDER.ambilSemuaJadwal();
     if (!semua.length) return "Gak ada jadwal Bos.";
     const targetTgl = pecahTanggalDariTeks(t);
     let listJadwal = semua;
@@ -227,8 +227,8 @@ async function perintahKalender(teksAsli, vec) {
     const kegiatan = ambilKegiatanTugas(t);
     if (kegiatan && kegiatan.length >= 2) {
       try {
-        if (DB.simpanTugas) {
-          await DB.simpanTugas({ kegiatan, status: "belum" });
+        if (DB_KALENDER.simpanTugas) {
+          await DB_KALENDER.simpanTugas({ kegiatan, status: "belum" });
           return "Siap Bos, tugas sudah dicatat: " + kegiatan + ".";
         }
       } catch (e) {}
@@ -244,13 +244,13 @@ async function perintahKalender(teksAsli, vec) {
   let hasil = [];
   for (let pot of potonganList) {
     let satu = pecahSatuJadwal(pot);
-    if (satu) { await DB.simpanJadwal(satu); hasil.push(satu); }
+    if (satu) { await DB_KALENDER.simpanJadwal(satu); hasil.push(satu); }
   }
   if (hasil.length) {
     if (tipe === "keduanya") {
       try {
-        if (DB.simpanTugas) {
-          for (let h of hasil) await DB.simpanTugas({ kegiatan: h.kegiatan, status: "belum" });
+        if (DB_KALENDER.simpanTugas) {
+          for (let h of hasil) await DB_KALENDER.simpanTugas({ kegiatan: h.kegiatan, status: "belum" });
         }
       } catch (e) {}
       return "Siap Bos, sudah dicatat " + hasil.length + " jadwal + tugas.";
@@ -259,8 +259,8 @@ async function perintahKalender(teksAsli, vec) {
   }
   if (tipe === "keduanya") {
     const kegiatan = ambilKegiatanTugas(t);
-    if (kegiatan && kegiatan.length >= 2 && DB.simpanTugas) {
-      await DB.simpanTugas({ kegiatan, status: "belum" });
+    if (kegiatan && kegiatan.length >= 2 && DB_KALENDER.simpanTugas) {
+      await DB_KALENDER.simpanTugas({ kegiatan, status: "belum" });
       return "Siap Bos, tugas sudah dicatat: " + kegiatan + ".";
     }
   }
