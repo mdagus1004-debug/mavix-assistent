@@ -67,15 +67,15 @@ window.MAVIX.suaraAktif = localStorage.getItem('suaraAktif') || 'mavix';
   const b = new Image(); b.src = 'vera-' + n + '.jpg';
 });
 </script>
+<!-- INI YANG SUDAH DIPERBAIKI: otak-fakta dan otak-nalar DIBUANG, router DITAMBAH DI BAWAH -->
 <script src="otak-ingatan.js"></script>
 <script src="sapaan.js"></script>
-<script src="otak-nalar.js"></script>
-<script src="otak-fakta.js"></script>
 <script src="otak-live.js"></script>
 <script src="otak-kecil.js"></script>
 <script src="mulut.js"></script>
 <script src="telinga.js"></script>
 <script src="otak-depan.js"></script>
+<script src="router.js"></script>
 <script>
 const mukaEl = document.getElementById('muka-robot');
 const mukaEl2 = document.getElementById('muka-robot-2');
@@ -105,7 +105,6 @@ function setVideoKarakter(videoEl, nama){
     try { videoEl.load(); } catch(e) {}
   }
 }
-// PERBAIKAN: video awal ikut karakter terakhir, bukan selalu mavix
 (function(){
   const p = prefixKarakter();
   if (p === 'vera'){
