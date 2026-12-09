@@ -1,9 +1,14 @@
-// mulut.js - V13 - BICARA 2 LAPIS, TANPA KUNCI API
+// mulut.js - V13.1 - BICARA 2 LAPIS, TANPA KUNCI API - VERSI BUANG PAS DISELA
 // Lapis 1: Server /suara (server yang pegang semua kunci: Edge + APIPedia)
 // Lapis 2: HP speechSynthesis (cadangan kalau server mati)
 // Di mulut TIDAK ada lagi API key, token Bing, atau kunci APIPedia
-// Sambung dengan telinga.js V20
-// ATURAN: bicara() saja yang bicara. pauseBicara() untuk pause, lanjutBicara() untuk lanjut.
+// Sambung dengan telinga.js V20.5 (buang pas disela)
+// ATURAN: bicara() saja yang bicara. pauseBicara() untuk pause (simpan, bisa lanjut), stopBicara() untuk BUANG (tidak bisa lanjut)
+// PERBAIKAN V13.1:
+// - audioLapis disimpan juga di window.MAVIX.audioServer, biar telinga bisa buang
+// - AbortController disimpan di window.MAVIX.ttsAbort, biar telinga bisa batalkan fetch Edge yang masih jalan
+// - pauseBicara() sekarang cuma pause, tidak buang src, biar bisa lanjut
+// - stopBicara() sekarang langsung buang src + abort, tidak bisa lanjut
 // SUARA DISIMPAN DI localStorage: suaraAktif + modeSuara, supaya ingat pilihan terakhir Bos
 if (window.__MULUT_UDAH_LOAD) {
   console.log("mulut.js udah ke-load, skip yang kedua");
@@ -110,9 +115,30 @@ function stopAudioLapis(){
     if (audioLapis){
       audioLapis.pause();
       audioLapis.src = "";
+      try { audioLapis.load(); } catch(e) {}
       audioLapis = null;
     }
+    if (window.MAVIX.audioServer) {
+      try { window.MAVIX.audioServer.pause(); } catch(e) {}
+      try { window.MAVIX.audioServer.src = ""; } catch(e) {}
+      window.MAVIX.audioServer = null;
+    }
     audioLagiMain = false;
+  } catch(e) {}
+}
+
+function pauseAudioLapis(){
+  try {
+    if (audioLapis) audioLapis.pause();
+    if (window.MAVIX.audioServer) { try { window.MAVIX.audioServer.pause(); } catch(e) {} }
+    audioLagiMain = false;
+  } catch(e) {}
+}
+
+function lanjutAudioLapis(){
+  try {
+    if (audioLapis) { audioLapis.play().catch(()=>{}); audioLagiMain = true; }
+    else if (window.MAVIX.audioServer) { window.MAVIX.audioServer.play().catch(()=>{}); }
   } catch(e) {}
 }
 
@@ -123,6 +149,7 @@ function mainkanBlobAudio(blob){
       const url = URL.createObjectURL(blob);
       const a = new Audio(url);
       audioLapis = a;
+      window.MAVIX.audioServer = a;
       audioLagiMain = true;
       let udah = false;
       const selesai = (ok) => {
@@ -131,6 +158,7 @@ function mainkanBlobAudio(blob){
         audioLagiMain = false;
         try { URL.revokeObjectURL(url); } catch(e) {}
         if (audioLapis === a) audioLapis = null;
+        if (window.MAVIX.audioServer === a) window.MAVIX.audioServer = null;
         resolve(!!ok);
       };
       a.onplay = () => { if (!window.MAVIX.sedangPause) panggilGantiMuka('ngomong'); };
@@ -145,8 +173,10 @@ function mainkanBlobAudio(blob){
 // LAPIS 1: Minta ke server, server yang buat suara, server yang pegang kunci
 async function bicaraServer(teks){
   try {
+    if (window.MAVIX.ttsAbort) { try { window.MAVIX.ttsAbort.abort(); } catch(e) {} }
     const ctrl = new AbortController();
-    const timer = setTimeout(()=> ctrl.abort(), 8000);
+    window.MAVIX.ttsAbort = ctrl;
+    const timer = setTimeout(()=> { try { ctrl.abort(); } catch(e) {} }, 8000);
     const res = await fetch(URL_ROBOT_MULUT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -154,11 +184,13 @@ async function bicaraServer(teks){
       signal: ctrl.signal
     });
     clearTimeout(timer);
+    if (window.MAVIX.ttsAbort === ctrl) window.MAVIX.ttsAbort = null;
     if (!res.ok) return false;
     const blob = await res.blob();
     if (!blob || blob.size < 500) return false;
     return await mainkanBlobAudio(blob);
   } catch(e) {
+    if (e && e.name === 'AbortError') { console.log("LAPIS 1 dibatalkan pas disela, buang"); return true; }
     console.log("LAPIS 1 Server gagal, jatuh ke HP:", e.message || e);
     return false;
   }
@@ -278,15 +310,17 @@ async function bicara(teksAsli) {
 function pauseBicara() {
   if (!window.MAVIX.sedangNgomong) return;
   window.MAVIX.sedangPause = true;
-  stopAudioLapis();
-  try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e) {}
+  pauseAudioLapis();
+  try { if (window.speechSynthesis) window.speechSynthesis.pause(); } catch(e) {}
   panggilGantiMuka('diam');
-  console.log("MULUT PAUSE - gambar diam, tunggu sentuh lagi untuk lanjut");
+  console.log("MULUT PAUSE - simpan, bisa lanjut, tidak buang");
 }
 
 function lanjutBicara() {
   if (!window.MAVIX.sedangPause) return;
   window.MAVIX.sedangPause = false;
+  lanjutAudioLapis();
+  try { if (window.speechSynthesis) window.speechSynthesis.resume(); } catch(e) {}
   panggilGantiMuka('ngomong');
   console.log("MULUT LANJUT - sambung dari kalimat yang ke-pause");
 }
@@ -294,12 +328,14 @@ function lanjutBicara() {
 function stopBicara() {
   window.MAVIX.idBicara++;
   window.MAVIX.sedangPause = false;
+  try { if (window.MAVIX.ttsAbort) { window.MAVIX.ttsAbort.abort(); window.MAVIX.ttsAbort = null; } } catch(e) {}
   stopAudioLapis();
   try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch(e) {}
   window.MAVIX.sedangNgomong = false;
   window.MAVIX.sedangJeda = false;
   window.MAVIX.terakhirBicara = Date.now();
   panggilGantiMuka('diam');
+  console.log("MULUT STOP - BUANG langsung, tidak bisa lanjut");
 }
 
 function tampilkanGambar(url){
