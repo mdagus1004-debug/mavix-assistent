@@ -144,7 +144,7 @@ async function bicaraServer(teks){
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(()=> ctrl.abort(), 8000);
-    const res = await fetch(URL_ROBOT_MULUT + "/suara", {
+    const res = await fetch(URL_ROBOT_MULUT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ teks: teks, suara: window.MAVIX.suaraAktif }),
