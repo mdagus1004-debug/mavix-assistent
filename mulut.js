@@ -12,8 +12,11 @@ window.MAVIX.teksTerakhirDiomongin = window.MAVIX.teksTerakhirDiomongin || "";
 window.MAVIX.idBicara = window.MAVIX.idBicara || 0;
 window.MAVIX.sedangJeda = false;
 window.MAVIX.sedangPause = window.MAVIX.sedangPause || false;
-// Kunci suara. 'verra' = cewe, 'mavix' = cowok. Default awal verra + nempel terus.
-window.MAVIX.suaraAktif = localStorage.getItem('suaraAktif') || window.MAVIX.suaraAktif || 'verra';
+// Kunci suara. 'vera' = cewe, 'mavix' = cowok. Default awal vera + nempel terus.
+// PERBAIKAN: semua jadi 'vera' (1 R), sesuai file di GitHub dan suara.html
+let suaraDariSimpan = localStorage.getItem('suaraAktif') || window.MAVIX.suaraAktif || 'vera';
+if (String(suaraDariSimpan).toLowerCase() === 'verra') suaraDariSimpan = 'vera';
+window.MAVIX.suaraAktif = suaraDariSimpan;
 // Mode suara: 'kunci' = kekunci sampe dipanggil, 'gantian' = tiap habis ngomong 1x ganti
 window.MAVIX.modeSuara = localStorage.getItem('modeSuara') || window.MAVIX.modeSuara || 'kunci';
 
@@ -79,11 +82,14 @@ function pilihSuara(){
 }
 
 function setSuara(nama){
-  if (nama === 'verra' || nama === 'mavix'){
-    window.MAVIX.suaraAktif = nama;
+  // PERBAIKAN: terima 'verra' lama, simpan jadi 'vera' baru
+  let n = String(nama || '').toLowerCase();
+  if (n === 'verra') n = 'vera';
+  if (n === 'vera' || n === 'mavix'){
+    window.MAVIX.suaraAktif = n;
     window.MAVIX.modeSuara = 'kunci';
-    try { localStorage.setItem('suaraAktif', nama); localStorage.setItem('modeSuara', 'kunci'); } catch(e) {}
-    console.log("MULUT KUNCI SUARA:", nama);
+    try { localStorage.setItem('suaraAktif', n); localStorage.setItem('modeSuara', 'kunci'); } catch(e) {}
+    console.log("MULUT KUNCI SUARA:", n);
   }
 }
 function setGantian(){
@@ -93,7 +99,7 @@ function setGantian(){
 }
 function gantiSetelahBicara(){
   if (window.MAVIX.modeSuara !== 'gantian') return;
-  window.MAVIX.suaraAktif = (window.MAVIX.suaraAktif === 'verra') ? 'mavix' : 'verra';
+  window.MAVIX.suaraAktif = (window.MAVIX.suaraAktif === 'vera') ? 'mavix' : 'vera';
   try { localStorage.setItem('suaraAktif', window.MAVIX.suaraAktif); } catch(e) {}
   console.log("MULUT GANTIAN -> sekarang:", window.MAVIX.suaraAktif);
 }
