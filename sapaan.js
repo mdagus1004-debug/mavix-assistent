@@ -1,7 +1,9 @@
-// sapaan.js - ANAK BUAH OTAK KECIL
+// sapaan.js - ANAK BUAH OTAK KECIL - VERSI WINDOW
 // Dipanggil Otak Kecil aja, bukan di depan
 // Cuma return, tidak boleh bicara sendiri
 // EMBEDDING di db-mesin.js, RERANK di Manajer, BUKAN di sini
+
+window.MAVIX = window.MAVIX || {};
 
 let lastTeks = "";
 let lastWaktu = 0;
@@ -57,7 +59,6 @@ const daftarKabar = [
   "lagi apa", "lagi ngapain", "kamu di mana", "kamu dimana"
 ];
 
-// DIPERBAIKI: urut dari yang paling panjang dulu, supaya "halo mavix" tidak kepotong jadi "halo"
 function ambilSisa(t, daftar) {
   let sisa = t.trim();
   const urut = [...daftar].sort((a, b) => b.length - a.length);
@@ -71,7 +72,6 @@ function ambilSisa(t, daftar) {
   return "";
 }
 
-// BARU: ambil sisa kalau kata kunci di tengah, untuk capek / dadah / makasih
 function ambilSisaTengah(t, kataKunci) {
   for (const k of kataKunci) {
     const idx = t.indexOf(k);
@@ -83,7 +83,7 @@ function ambilSisaTengah(t, kataKunci) {
   return "";
 }
 
-export function otakSapaan(teksAsli) {
+function otakSapaan(teksAsli) {
   if (!teksAsli) return null;
   const tAsli = normalisasiSuara(teksAsli);
   const t = tAsli.replace(/\s+/g, "");
@@ -167,4 +167,7 @@ export function otakSapaan(teksAsli) {
   return null;
 }
 
-export default otakSapaan;
+window.otakSapaan = otakSapaan;
+window.MAVIX.otakSapaan = otakSapaan;
+window.MAVIX.normalisasiSuara = normalisasiSuara;
+window.normalisasiSuara = normalisasiSuara;
