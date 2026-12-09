@@ -8,7 +8,7 @@
 
 window.MAVIX = window.MAVIX || {};
 
-const DB = window.MAVIX.DB || window.DB || {};
+const DB_KECIL = window.MAVIX.DB || window.DB || {};
 function getOtakSapaan(){ return window.otakSapaan || window.MAVIX.otakSapaan || null; }
 function getSyaraf(nama){ return (window.MAVIX && window.MAVIX[nama]) || window[nama] || null; }
 function getIngatan(nama){ return (window.MAVIX && window.MAVIX.ingatan && window.MAVIX.ingatan[nama]) || window[nama] || (window.MAVIX && window.MAVIX[nama]) || null; }
@@ -32,7 +32,7 @@ async function loadMesin() {
   EMBEDDER = await pipeline('feature-extraction', 'Xenova/multilingual-e5-small');
   RERANKER = await pipeline('text-classification', 'madebyaris/rerank-indonesia');
   QWEN = await pipeline('text-generation', 'Xenova/Qwen2.5-0.5B-Instruct');
-  if (DB.setEmbedding) DB.setEmbedding(async (teks) => {
+  if (DB_KECIL.setEmbedding) DB_KECIL.setEmbedding(async (teks) => {
     const out = await EMBEDDER(teks, { pooling: 'mean', normalize: true });
     return Array.from(out.data);
   });
@@ -75,11 +75,11 @@ function tebakArah(teksLower) {
 
 async function cariDekat(teks, vec) {
   try {
-    const semuaLaci = await DB.ambilSemuaLaci();
+    const semuaLaci = await DB_KECIL.ambilSemuaLaci();
     if (!semuaLaci || !semuaLaci.length || !vec) return { skorTerdekat: 0, dekat: [] };
     const scored = semuaLaci.filter(l => l.vec).map(l => {
       const laciNama = l.topik || l.laci || "pengetahuan";
-      const skorCos = DB.cosine(vec, l.vec);
+      const skorCos = DB_KECIL.cosine(vec, l.vec);
       const skorDecay = decaySkor(laciNama, l.waktu, skorCos);
       const isi = l.ringkasan || (Array.isArray(l.isi) ? l.isi.join(", ") : l.isi);
       return { isi: potongKeToken(String(isi || ""), 30), laci: laciNama, skor: skorDecay };
@@ -101,7 +101,7 @@ async function otakKecil(teksAsli) {
       return { teks: "Itu sensitif Bos, aku tahan dulu." };
     }
   }
-  const vec = await DB.vecDari(teks);
+  const vec = await DB_KECIL.vecDari(teks);
   const fnSapaan = getOtakSapaan();
   const hasilSapa = fnSapaan ? fnSapaan(teksAsli) : null;
   let jawabanSapa = "";
@@ -110,8 +110,8 @@ async function otakKecil(teksAsli) {
     jawabanSapa = hasilSapa.teks;
     if (!hasilSapa.sisaPerintah) {
       jawabanTerakhir = jawabanSapa;
-      await DB.simpanChat(teksAsli, "user");
-      await DB.simpanChat(jawabanSapa, "mavix");
+      await DB_KECIL.simpanChat(teksAsli, "user");
+      await DB_KECIL.simpanChat(jawabanSapa, "mavix");
       return { teks: jawabanSapa };
     }
     teksPerintah = hasilSapa.sisaPerintah;
@@ -164,24 +164,24 @@ async function otakKecil(teksAsli) {
   if (fnAlasan) jawabanAkhir = fnAlasan(jawabanAkhir);
   if (fnUlang) jawabanAkhir = fnUlang(jawabanAkhir, jawabanTerakhir);
   jawabanTerakhir = jawabanAkhir;
-  await DB.simpanChat(teksAsli, "user");
-  await DB.simpanChat(jawabanAkhir, "mavix");
+  await DB_KECIL.simpanChat(teksAsli, "user");
+  await DB_KECIL.simpanChat(jawabanAkhir, "mavix");
   return { teks: jawabanAkhir };
 }
 
 async function simpanJawabanGroq(teks) {
   if (!teks) return false;
-  await DB.simpanChat(teks, "mavix");
+  await DB_KECIL.simpanChat(teks, "mavix");
   return true;
 }
 
 async function cariDiLemari(teks, vec) {
-  const semuaLaci = await DB.ambilSemuaLaci();
+  const semuaLaci = await DB_KECIL.ambilSemuaLaci();
   let pilih2 = [];
   if (semuaLaci.length) {
     const scored = semuaLaci.filter(l => l.vec).map(l => {
       const laciNama = l.topik || l.laci || "pengetahuan";
-      const skorCos = DB.cosine(vec, l.vec);
+      const skorCos = DB_KECIL.cosine(vec, l.vec);
       const skorDecay = decaySkor(laciNama, l.waktu, skorCos);
       return { ...l, skor: skorDecay, skorCos };
     }).sort((a, b) => b.skor - a.skor).slice(0, 5);
@@ -201,30 +201,30 @@ async function cariDiLemari(teks, vec) {
 
   let teksRingkasan = "";
   try {
-    if (DB.ambilRingkasanTerakhir) {
-      const r = await DB.ambilRingkasanTerakhir();
+    if (DB_KECIL.ambilRingkasanTerakhir) {
+      const r = await DB_KECIL.ambilRingkasanTerakhir();
       if (r) teksRingkasan = potongKeToken(r, 130);
     }
   } catch (e) { teksRingkasan = ""; }
 
   let teksProfil = "";
   try {
-    if (DB.ambilProfil) {
-      const isiIdent = await DB.ambilProfil("identitas");
+    if (DB_KECIL.ambilProfil) {
+      const isiIdent = await DB_KECIL.ambilProfil("identitas");
       if (isiIdent && isiIdent.length) {
         const sekarang = isiIdent[isiIdent.length - 1];
         teksProfil = potongKeToken(`sekarang: ${sekarang}`, 30);
       }
     } else {
-      const isiIdent = await DB.ambilCatatan("identitas");
+      const isiIdent = await DB_KECIL.ambilCatatan("identitas");
       if (isiIdent && isiIdent.length) teksProfil = potongKeToken(`sekarang: ${isiIdent[isiIdent.length - 1]}`, 30);
     }
   } catch (e) { teksProfil = ""; }
 
   let teksTugas = "";
   try {
-    if (DB.ambilSemuaTugas) {
-      const semuaTugas = await DB.ambilSemuaTugas();
+    if (DB_KECIL.ambilSemuaTugas) {
+      const semuaTugas = await DB_KECIL.ambilSemuaTugas();
       if (semuaTugas && semuaTugas.length) {
         const kataCari = teks.toLowerCase().split(/\s+/).filter(w => w.length > 3);
         for (const tg of semuaTugas) {
@@ -241,7 +241,7 @@ async function cariDiLemari(teks, vec) {
 
   let teksGraph = "";
   try {
-    const isiHub = await DB.ambilCatatan("hubungan");
+    const isiHub = await DB_KECIL.ambilCatatan("hubungan");
     const kataCari = teks.toLowerCase().split(/\s+/).filter(w => w.length > 3);
     for (const h of isiHub || []) {
       const hl = String(h).toLowerCase();
@@ -298,7 +298,7 @@ function titikTerima(teks) {
 }
 
 async function titikPikir(teks) {
-  return await DB.vecDari(teks);
+  return await DB_KECIL.vecDari(teks);
 }
 
 async function titikPilih(teks, scored) {
@@ -338,4 +338,4 @@ window.cariDiLemari = cariDiLemari;
 window.MAVIX.otakKecil = otakKecil;
 window.MAVIX.simpanJawabanGroq = simpanJawabanGroq;
 window.MAVIX.manajerOffline = manajerOffline;
-window.MAVIX.loadMesin = loadMesin; 
+window.MAVIX.loadMesin = loadMesin;
