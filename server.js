@@ -5,6 +5,7 @@
 // - File utama: suara.html
 // UPDATE: Terima 6 obrolan + 2 ringkasan (ngobrol + fakta penting) dari otak depan
 // UPDATE 2: + Tukang Catat Qwen + Tukang Sortir Aris via Hugging Face, 1 kunci HF_API_KEY
+// UPDATE 3: + Petunjuk dari Otak Kecil dibaca di /chat
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -58,8 +59,15 @@ app.post('/chat', async (req, res) => {
     if (ringkasanTeks) {
       infoBos += `\nRINGKASAN NGOBROL TERAKHIR (buat nyambung saja): ${ringkasanTeks}`;
     }
+    // BARU v9 - baca petunjuk dari Otak Kecil
+    const petunjuk = req.body?.petunjuk || null;
+    let teksPetunjuk = "";
+    if (petunjuk) {
+      teksPetunjuk = "\nPETUNJUK DARI OTAK KECIL (boleh salah, kamu yang putuskan akhir): arah=" + (petunjuk.arah || "umum") + ", skor=" + (petunjuk.skorTerdekat || 0) + ", dekat=" + JSON.stringify(petunjuk.dekat || []) + ", alasan=" + (petunjuk.alasanGagal || "");
+    }
     const aturanSistem = `${gayaPersona}
 ${aturanMode}
+${teksPetunjuk}
 Aturan:
 - Panggil user dengan sebutan Bos.
 - Kalau Bos bilang lanjutkan, terus, lanjut, sambung dari CHAT TERAKHIR yang saya beri.
@@ -105,7 +113,7 @@ Aturan:
   }
 });
 
-// BARU - /catat - TUKANG CATAT Qwen via Hugging Face
+// /catat - TUKANG CATAT Qwen via Hugging Face - Mesin pencari nomor 1
 app.post('/catat', async (req, res) => {
   try {
     if (!HF_KEY) return res.json({ error: "HF_API_KEY belum dipasang di Render." });
@@ -128,7 +136,7 @@ app.post('/catat', async (req, res) => {
   }
 });
 
-// BARU - /sortir - TUKANG SORTIR Aris via Hugging Face
+// /sortir - TUKANG SORTIR Aris via Hugging Face
 app.post('/sortir', async (req, res) => {
   try {
     if (!HF_KEY) return res.json({ error: "HF_API_KEY belum dipasang di Render." });
