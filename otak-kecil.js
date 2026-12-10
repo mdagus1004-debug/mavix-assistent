@@ -1,14 +1,8 @@
-// otak-kecil.js - MANAJER OFFLINE FINAL GABUNGAN - BUDGET 500 TOKEN QWEN - VIA ROUTER.JS - VERSI WINDOW
-// Telinga -> Router -> Otak Kecil -> Otak Kecil manggil siapa
-// Anak buah: Sapaan, Syaraf, Ingatan, Kalender, DB Mesin
-// Mesin: 1 EMBEDDER + 1 RERANKER ringan Inggris + 1 QWEN
-// BUDGET BARU: Konteks 350 + Sisa 150 untuk jawab = 500
-// CATATAN ROUTER: File ini TIDAK pasang window.MAVIX sendiri, yang pasang router.js
-// CATATAN GAGAL: Kalau gagal, JANGAN balik null saja. Balik { gagal: true, arah, vec, skorTerdekat, dekat }
-// PERBAIKAN FINAL BISA JALAN DI transformers 3.7.0 (suara.html sudah v3):
-// - EMBEDDER: Xenova 401 -> onnx-community/multilingual-e5-small, dtype quantized tidak ada di v3 -> q8
-// - RERANKER: Xenova MMarco 401 -> onnx-community/ms-marco-MiniLM-L-6-v2, 22 MB, RAM 80 MB, ringan, Inggris saja tapi tidak kacau karena ada pengaman skor < 0.35
-// - QWEN: onnx-community/Qwen2.5-0.5B-Instruct + dtype q4f16
+// otak-kecil.js - MANAJER ONLINE - PILIH B - TANPA MESIN LOKAL
+// Telinga -> Router -> Otak Kecil -> Otak Kecil manggil Render
+// Mesin lama di HP SUDAH DIBUANG: EMBEDDER + RERANKER + QWEN lokal
+// Ganti: /catat (Qwen HF) + /sortir (Aris HF) + /chat (GPT Groq) di Render
+// IndexedDB tetap di HP, yang berat pindah ke Render, laptop tidak hang lagi
 
 window.MAVIX = window.MAVIX || {};
 
@@ -17,46 +11,70 @@ function getOtakSapaan(){ return window.otakSapaan || window.MAVIX.otakSapaan ||
 function getSyaraf(nama){ return (window.MAVIX && window.MAVIX[nama]) || window[nama] || null; }
 function getIngatan(nama){ return (window.MAVIX && window.MAVIX.ingatan && window.MAVIX.ingatan[nama]) || window[nama] || (window.MAVIX && window.MAVIX[nama]) || null; }
 function getKalender(nama){ return (window.MAVIX && window.MAVIX.kalender && window.MAVIX.kalender[nama]) || window[nama] || (window.MAVIX && window.MAVIX[nama]) || null; }
-function getPipeline(){
-  if (window.pipeline) return window.pipeline;
-  if (window.transformers && window.transformers.pipeline) return window.transformers.pipeline;
-  if (window.Transformers && window.Transformers.pipeline) return window.Transformers.pipeline;
-  if (window.XenovaTransformers && window.XenovaTransformers.pipeline) return window.XenovaTransformers.pipeline;
-  return null;
+
+let jawabanTerakhir = "";
+// Render sama domain, jadi pakai path saja, tidak perlu tulis domain
+const API = "";
+
+// BARU - Ganti EMBEDDER lokal -> panggil /catat di Render
+async function vecDariServer(teks) {
+  try {
+    const r = await fetch(API + "/catat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teks })
+    });
+    const d = await r.json();
+    if (d && d.angka) return d.angka;
+    // fallback: kalau DB masih punya vecDari lama, pakai itu
+    if (DB_KECIL.vecDari) return await DB_KECIL.vecDari(teks);
+    return null;
+  } catch (e) {
+    console.log("otak-kecil: /catat gagal:", e.message);
+    if (DB_KECIL.vecDari) return await DB_KECIL.vecDari(teks);
+    return null;
+  }
 }
 
-let EMBEDDER = null;
-let RERANKER = null;
-let QWEN = null;
-let jawabanTerakhir = "";
+// BARU - Ganti RERANKER lokal -> panggil /sortir di Render
+async function sortirServer(pertanyaan, daftarIsi) {
+  try {
+    const r = await fetch(API + "/sortir", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pertanyaan, daftarFile: daftarIsi })
+    });
+    const d = await r.json();
+    return d.hasil || [];
+  } catch (e) {
+    console.log("otak-kecil: /sortir gagal:", e.message);
+    return [];
+  }
+}
+
+// BARU - Ganti QWEN lokal -> panggil /chat (GPT Groq) di Render
+async function jawabServer(teks, konteks) {
+  try {
+    const r = await fetch(API + "/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pesan: teks,
+        mode: "FOKUS",
+        ringkasan: konteks || ""
+      })
+    });
+    const d = await r.json();
+    return d.jawaban || "";
+  } catch (e) {
+    console.log("otak-kecil: /chat gagal:", e.message);
+    return "";
+  }
+}
 
 async function loadMesin() {
-  if (EMBEDDER && QWEN) return true;
-  const pipeline = getPipeline();
-  if (!pipeline) { console.log("otak-kecil: pipeline transformers belum ke-load"); return false; }
-  if (!EMBEDDER) {
-    try {
-      EMBEDDER = await pipeline('feature-extraction', 'onnx-community/multilingual-e5-small', { dtype: 'q8' });
-    } catch(e) { console.log("otak-kecil: EMBEDDER gagal:", e.message); }
-  }
-  if (!RERANKER) {
-    try {
-      RERANKER = await pipeline('text-classification', 'onnx-community/ms-marco-MiniLM-L-6-v2', { dtype: 'q8' });
-    } catch(e) {
-      console.log("otak-kecil: RERANKER gagal, lanjut tanpa reranker:", e.message);
-      RERANKER = null;
-    }
-  }
-  if (!QWEN) {
-    try {
-      QWEN = await pipeline('text-generation', 'onnx-community/Qwen2.5-0.5B-Instruct', { dtype: 'q4f16' });
-    } catch(e) { console.log("otak-kecil: QWEN gagal:", e.message); }
-  }
-  if (EMBEDDER && DB_KECIL.setEmbedding) DB_KECIL.setEmbedding(async (teks) => {
-    const out = await EMBEDDER(teks, { pooling: 'mean', normalize: true });
-    return Array.from(out.data);
-  });
-  return !!(EMBEDDER && QWEN);
+  // PILIH B: tidak load mesin lokal lagi, langsung true, biar tidak hang
+  return true;
 }
 
 function hitungTokenKasat(teks) {
@@ -121,7 +139,7 @@ async function otakKecil(teksAsli) {
       return { teks: "Itu sensitif Bos, aku tahan dulu." };
     }
   }
-  const vec = await DB_KECIL.vecDari(teks);
+  const vec = await vecDariServer(teks);
   const fnSapaan = getOtakSapaan();
   const hasilSapa = fnSapaan ? fnSapaan(teksAsli) : null;
   let jawabanSapa = "";
@@ -198,26 +216,26 @@ async function simpanJawabanGroq(teks) {
 async function cariDiLemari(teks, vec) {
   const semuaLaci = await DB_KECIL.ambilSemuaLaci();
   let pilih2 = [];
-  if (semuaLaci.length) {
+  if (semuaLaci.length && vec) {
     const scored = semuaLaci.filter(l => l.vec).map(l => {
       const laciNama = l.topik || l.laci || "pengetahuan";
       const skorCos = DB_KECIL.cosine(vec, l.vec);
       const skorDecay = decaySkor(laciNama, l.waktu, skorCos);
       return { ...l, skor: skorDecay, skorCos };
     }).sort((a, b) => b.skor - a.skor).slice(0, 5);
-    if (scored.length && scored[0].skor >= 0.3 && RERANKER) {
-      const top2 = [];
-      for (const s of scored) {
-        const isiLaci = s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi);
-        const r = await RERANKER(teks + ' [SEP] ' + isiLaci);
-        const skorRerank = Array.isArray(r) ? (r[0].score || 0) : 0;
-        top2.push({ ...s, skorRerank });
+    if (scored.length && scored[0].skor >= 0.3) {
+      // Dulu: RERANKER lokal. Sekarang: /sortir Aris di Render
+      const daftarIsi = scored.map(s => s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi));
+      const hasilSortir = await sortirServer(teks, daftarIsi);
+      if (hasilSortir.length) {
+        pilih2 = hasilSortir.slice(0, 2).map(h => {
+          const ketemu = scored.find(s => (s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi)) === h.file) || scored[0];
+          return { ...ketemu, skorRerank: h.skor };
+        });
+        if (pilih2[0] && pilih2[0].skorRerank < 0.35) pilih2 = [];
+      } else {
+        pilih2 = scored.slice(0, 2);
       }
-      top2.sort((a, b) => b.skorRerank - a.skorRerank);
-      pilih2 = top2.slice(0, 2);
-      if (pilih2[0] && pilih2[0].skorRerank < 0.35) pilih2 = [];
-    } else if (scored.length && scored[0].skor >= 0.3) {
-      pilih2 = scored.slice(0, 2);
     }
   }
 
@@ -288,21 +306,8 @@ async function cariDiLemari(teks, vec) {
 
   if (!konteks.trim()) return null;
 
-  const promptSistem = potongKeToken(`Kamu Mavix. Jawab dari ingatan saja, jangan ngarang.`, 40);
-  const teksTanya = potongKeToken(teks, 60);
-  let prompt = `${promptSistem}\nIngatan:\n${konteks}\nBos: ${teksTanya}\nMavix:`;
-
-  if (hitungTokenKasat(prompt) > 350) {
-    const kelebihan = hitungTokenKasat(prompt) - 350;
-    const potongKonteks = Math.max(20, 250 - kelebihan);
-    konteks = potongKeToken(konteks, potongKonteks);
-    prompt = `${promptSistem}\nIngatan:\n${konteks}\nBos: ${teksTanya}\nMavix:`;
-  }
-
-  if (!QWEN) return null;
-  const out = await QWEN(prompt, { max_new_tokens: 150, temperature: 0.3 });
-  let jawaban = out[0].generated_text.replace(prompt, '').trim();
-
+  // Dulu: QWEN lokal. Sekarang: GPT di Render via /chat
+  const jawaban = await jawabServer(teks, konteks);
   if (!jawaban) return null;
   const j = jawaban.toLowerCase();
   if (j.includes('password') || j.includes('rahasia') || j.includes('pin') || j.includes('rekening')) return null;
@@ -320,20 +325,17 @@ function titikTerima(teks) {
 }
 
 async function titikPikir(teks) {
-  return await DB_KECIL.vecDari(teks);
+  return await vecDariServer(teks);
 }
 
 async function titikPilih(teks, scored) {
-  if (!RERANKER) return scored.slice(0, 2);
-  const top2 = [];
-  for (const s of scored) {
-    const isiLaci = s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi);
-    const r = await RERANKER(teks + ' [SEP] ' + isiLaci);
-    const skorRerank = Array.isArray(r) ? (r[0].score || 0) : 0;
-    top2.push({ ...s, skorRerank });
-  }
-  top2.sort((a, b) => b.skorRerank - a.skorRerank);
-  return top2.slice(0, 2);
+  const daftarIsi = scored.map(s => s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi));
+  const hasil = await sortirServer(teks, daftarIsi);
+  if (!hasil.length) return scored.slice(0, 2);
+  return hasil.slice(0, 2).map(h => {
+    const ketemu = scored.find(s => (s.ringkasan || (Array.isArray(s.isi) ? s.isi.join(", ") : s.isi)) === h.file) || scored[0];
+    return { ...ketemu, skorRerank: h.skor };
+  });
 }
 
 function titikJaga(jawaban, pilih2) {
