@@ -1,7 +1,6 @@
-// db-mesin.js - v8 - 1 DB, 6 Kotak Pisah - VERSI WINDOW
-// Kotak lama 3: lemari + obrolan + jadwal
-// Kotak baru 3: ringkasan + tugas + profil
-// HAPUS v8: vektor_cache dihapus, vecDari hitung langsung
+// db-mesin.js - v9 - PILIH B - 1 DB, 6 Kotak Pisah - VERSI WINDOW
+// Kotak: lemari + obrolan + jadwal + ringkasan + tugas + profil
+// PERBAIKAN v9: vecDari TIDAK tunggu fnEmbedding lokal lagi, panggil /catat di Render
 // Catatan: File ini PAKAI WINDOW, TIDAK pakai export
 
 window.MAVIX = window.MAVIX || {};
@@ -35,10 +34,22 @@ function teksBersih(teks) {
   return String(teks || "").toLowerCase().replace(/[.,!?;:"]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+// BARU v9 - Mesin pencari nomor 1: /catat di Render, bukan mesin lokal
 async function vecDari(teks) {
-  if (!fnEmbedding) return null;
   const bersih = teksBersih(teks);
   if (!bersih) return null;
+  // 1. Coba panggil Render dulu - ini yang utama Pilih B
+  try {
+    const r = await fetch("/catat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ teks: bersih })
+    });
+    const d = await r.json();
+    if (d && d.angka) return d.angka;
+  } catch (e) { console.log("db-mesin: /catat gagal:", e.message); }
+  // 2. Fallback kalau masih ada fnEmbedding lama
+  if (!fnEmbedding) return null;
   try {
     const v = await fnEmbedding(bersih);
     const vec = Array.isArray(v) ? v : (v && v.data ? Array.from(v.data) : null);
