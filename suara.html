@@ -67,20 +67,7 @@ window.MAVIX.suaraAktif = localStorage.getItem('suaraAktif') || 'mavix';
   const b = new Image(); b.src = 'vera-' + n + '.jpg';
 });
 </script>
-<script type="module">
-import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.0/+esm";
-// PERBAIKAN 404 QWEN:
-// - v2 cari file lama decoder_model_merged_quantized.onnx, v3 cari file baru model_q4f16.onnx
-// - Matikan local, biar tidak cari ke onrender.com/models lagi, langsung ke HuggingFace
-env.allowLocalModels = false;
-env.allowRemoteModels = true;
-env.localModelPath = '';
-env.useBrowserCache = true;
-window.pipeline = pipeline;
-window.transformers = { pipeline: pipeline, env: env };
-window.MAVIX = window.MAVIX || {};
-console.log("transformers v3 ke-load");
-</script>
+<!-- DIBUANG PILIH B: transformers 3.7.0 lokal, biar tidak hang, semua panggil Render -->
 <script src="db-mesin.js"></script>
 <script src="ingatan-fungsi.js"></script>
 <script src="syaraf.js"></script>
@@ -102,9 +89,6 @@ let timerBersih = null;
 function prefixKarakter(){
   const s = (window.MAVIX && window.MAVIX.suaraAktif) || 'mavix';
   const low = String(s).toLowerCase();
-  // FILE KETUKAR: file mavix isinya Vera perempuan, file vera isinya Mavix laki-laki
-  // Jadi dibalik: minta Vera -> ambil file mavix, minta Mavix -> ambil file vera
-  // Ini meroker video + gambar sekaligus, karena 2-2nya pakai fungsi ini
   if (low.includes('vera') || low.includes('verra') || low.includes('gadis')) return 'mavix';
   return 'vera';
 }
