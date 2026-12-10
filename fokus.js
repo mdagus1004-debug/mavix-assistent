@@ -280,8 +280,9 @@ async function cekFokus(teksAsli) {
   }
 
   if (kunciSekarang) {
+    // BETUL v9 - jadwal punya Bos sendiri di HP, lempar ke Otak Kecil, bukan ke Otak Depan
     if (kunciSekarang === "jadwal") {
-      return { teks: "", fokus: kunciSekarang, teruskanKe: "otak-depan" };
+      return { teks: "", fokus: kunciSekarang, teruskanKe: "otak-kecil" };
     }
     const hasil = await ambilDariSumber(kunciSekarang, teks);
     if (hasil) {
