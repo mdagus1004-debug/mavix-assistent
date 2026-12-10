@@ -1,17 +1,15 @@
-// ingatan-fungsi.js - Cuma bedah ingatan, gak ada DB - v8 - VERSI WINDOW
+// ingatan-fungsi.js - Cuma bedah ingatan, gak ada DB - v9 - PILIH B - VERSI WINDOW
 // DB-nya pake db-mesin.js, lewat Otak Kecil
 // PATOKAN: otak-kecil.js Manajer - panggil perintahLemari(teks, vec) dan bedahPerintah(teks, vec)
 // LACI BARU 6: preferensi, hubungan, peristiwa, pengetahuan, instruksi, koreksi
 // PROFIL PISAH: identitas + orang -> kotak profil, bukan lemari lagi
-// BUDGET 500: Konteks 350 + Sisa 150 untuk jawab = 500, profil 30 token
+// PERBAIKAN v9: contoh laci di-cache, tidak panggil /catat 8x tiap ngomong
 
 window.MAVIX = window.MAVIX || {};
 const DB_INGATAN = window.MAVIX.DB || window.DB || {};
 
 const DAFTAR_LACI = ["preferensi", "hubungan", "peristiwa", "pengetahuan", "instruksi", "koreksi"];
-
 const DAFTAR_PROFIL = ["identitas", "orang"];
-
 const PETA_LAMA_KE_BARU = {
   "nama": "identitas",
   "kota": "identitas",
@@ -59,6 +57,27 @@ function ambilTarget(teks) {
   return t;
 }
 
+// BARU v9 - cache vec contoh, biar tidak panggil /catat 8x tiap kali
+let cacheVecContoh = null;
+async function getVecContoh() {
+  if (cacheVecContoh) return cacheVecContoh;
+  const contohLaci = {
+    identitas: "nama saya budi saya tinggal di johor kerja saya programmer",
+    orang: "ibu saya namanya siti kawan saya namanya ali bos saya namanya sarah",
+    preferensi: "saya suka kopi saya tidak suka pedas hobi saya mancing jawab singkat saja",
+    hubungan: "sarah itu bos saya ali itu kawan saya siti itu ibu saya",
+    peristiwa: "kemarin saya sedih kemarin saya rapat besok saya ketemu ali",
+    pengetahuan: "harga kopi naik kabel usb itu di laci meja",
+    instruksi: "kalau catat jadwal selalu tanya jam kalau jawab jangan dipotong jangan ngarang",
+    koreksi: "bukan kopi tapi teh tadi salah jangan ulangi lagi yang benar itu teh"
+  };
+  cacheVecContoh = {};
+  for (let k of Object.keys(contohLaci)) {
+    try { cacheVecContoh[k] = await DB_INGATAN.vecDari(contohLaci[k]); } catch (e) { cacheVecContoh[k] = null; }
+  }
+  return cacheVecContoh;
+}
+
 async function cariLaciPalingMirip(teks, vec) {
   if (!vec) return { laci: "pengetahuan", skor: 0 };
   let terbaik = { laci: "pengetahuan", skor: 0 };
@@ -80,18 +99,10 @@ async function cariLaciPalingMirip(teks, vec) {
       }
     }
   } catch (e) {}
-  const contohLaci = {
-    identitas: "nama saya budi saya tinggal di johor kerja saya programmer",
-    orang: "ibu saya namanya siti kawan saya namanya ali bos saya namanya sarah",
-    preferensi: "saya suka kopi saya tidak suka pedas hobi saya mancing jawab singkat saja",
-    hubungan: "sarah itu bos saya ali itu kawan saya siti itu ibu saya",
-    peristiwa: "kemarin saya sedih kemarin saya rapat besok saya ketemu ali",
-    pengetahuan: "harga kopi naik kabel usb itu di laci meja",
-    instruksi: "kalau catat jadwal selalu tanya jam kalau jawab jangan dipotong jangan ngarang",
-    koreksi: "bukan kopi tapi teh tadi salah jangan ulangi lagi yang benar itu teh"
-  };
-  for (let k of Object.keys(contohLaci)) {
-    const v = await DB_INGATAN.vecDari(contohLaci[k]);
+  const vecContoh = await getVecContoh();
+  for (let k of Object.keys(vecContoh)) {
+    const v = vecContoh[k];
+    if (!v) continue;
     const s = DB_INGATAN.cosine(vec, v);
     if (s > terbaik.skor) terbaik = { laci: k, skor: s };
   }
@@ -137,14 +148,11 @@ async function perintahLemari(teks, vec) {
   const adaHapus = t.includes("hapus");
   const adaLupakan = t.includes("lupakan") || t.includes("lupa");
   const adaTambah = t.includes("tambah");
-
   if (!adaUbah && !adaHapus && !adaLupakan && !adaTambah) return null;
-
   const target = ambilTarget(teks);
   const targetBersih = DB_INGATAN.teksBersih ? DB_INGATAN.teksBersih(target) : target.toLowerCase().trim();
   const { laci } = await cariLaciPalingMirip(teks, vec);
   const laciBaru = normalisasiLaci(laci);
-
   const ambilIsi = async (l) => {
     if (DAFTAR_PROFIL.includes(l)) {
       if (DB_INGATAN.ambilProfil) return await DB_INGATAN.ambilProfil(l);
@@ -159,10 +167,8 @@ async function perintahLemari(teks, vec) {
     }
     return await DB_INGATAN.simpanLaci(l, isi);
   };
-
   let lama = await ambilIsi(laciBaru);
   if (!Array.isArray(lama)) lama = [];
-
   if (adaLupakan) {
     if (!targetBersih) return "Siap Bos, mau lupakan apa Bos?";
     for (let l of [...DAFTAR_LACI, ...DAFTAR_PROFIL]) {
