@@ -1,11 +1,11 @@
-// otak-depan.js - MANAJER ONLINE SAJA - VIA ROUTER.JS
+// otak-depan.js - MANAJER ONLINE SAJA - VIA ROUTER.JS - v9 - BAHASA INDONESIA
 // Tugas: HANYA ke Groq, tidak putuskan offline / online lagi
 // Alur: Telinga -> Router (satpam) -> Router coba Otak Kecil dulu
 //       Kalau Otak Kecil tidak bisa, Router lempar ke sini + bawa arah
 //       Di sini: bawa 6 obrolan + 2 ringkasan + arah (petunjuk) -> Groq -> jawab -> balik ke Router
 // Catatan: 1. Otak depan TIDAK simpanChat, hanya otak kecil yang simpan via router
 //          2. Otak depan hanya ke Groq, max 100/hari
-//          3. Bawa ke Groq: 6 obrolan + 2 ringkasan (ngobrol + fakta penting) ~2000 token/tanya
+//          3. Bawa ke Groq: 6 obrolan + 2 ringkasan (ngobrol + fakta penting)
 //          4. Arah dari Otak Kecil itu PETUNJUK saja, bisa salah, Groq yang putusin akhir
 //          5. File ini TIDAK pasang window.tanyaKeMAVIX, yang pasang router.js
 //          6. Otak depan TIDAK bicara, yang bicara hanya suara.html / kirimKeOtak, supaya tidak dobel
@@ -129,6 +129,9 @@ async function tanyaOnline(teksBos, maklumat) {
   window.MAVIX.sedangProses = true;
   try {
     if (!masihTerbaru()) return "";
+    // BARU v9 - ambil ringkasan baru dulu, biar tidak pakai ringkasan lama
+    try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
+    try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
     const riwayat = await ambilRiwayatUntukServer();
     if (!masihTerbaru()) return "";
     const riwayatPendek = riwayat.slice(-6);
@@ -145,8 +148,6 @@ async function tanyaOnline(teksBos, maklumat) {
       const data = await res.json();
       const jawaban = (data.jawaban || data.reply || data.respon || "").toString().trim();
       if (!jawaban) throw new Error("Jawaban kosong");
-      try { if (typeof ambilRingkasan === 'function') ringkasanKepala = await ambilRingkasan(); } catch(e) {}
-      try { if (typeof ambilRingkasanFakta === 'function') ringkasanFakta = await ambilRingkasanFakta(); } catch(e) {}
       return jawaban;
     } finally {
       clearTimeout(timerTimeout);
