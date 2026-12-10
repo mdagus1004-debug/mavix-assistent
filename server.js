@@ -4,6 +4,7 @@
 // - Semua kunci di process.env, TIDAK ada kunci tulis terus-terang
 // - File utama: suara.html
 // UPDATE: Terima 6 obrolan + 2 ringkasan (ngobrol + fakta penting) dari otak depan
+// UPDATE 2: + Tukang Catat Qwen + Tukang Sortir Aris via Hugging Face, 1 kunci HF_API_KEY
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
@@ -17,6 +18,7 @@ app.use(express.static(__dirname));
 
 const GROQ_KEY = process.env.GROQ_API_KEY || "";
 const APIPEDIA_KEY = process.env.APIPEDIA_API_KEY || "";
+const HF_KEY = process.env.HF_API_KEY || "";
 const PORT = process.env.PORT || 3000;
 
 app.get('/', (req, res) => {
@@ -100,6 +102,56 @@ Aturan:
   } catch (e) {
     console.log("Error /chat:", e);
     res.json({ jawaban: "Maaf Bos, Server lagi tidak bisa dihubungi." });
+  }
+});
+
+// BARU - /catat - TUKANG CATAT Qwen via Hugging Face
+app.post('/catat', async (req, res) => {
+  try {
+    if (!HF_KEY) return res.json({ error: "HF_API_KEY belum dipasang di Render." });
+    const teks = (req.body?.teks || req.body?.pesan || "").toString().trim();
+    if (!teks) return res.json({ error: "teks kosong" });
+    const r = await fetch("https://router.huggingface.co/hf-inference/models/Alibaba-NLP/gte-Qwen2-1.5B-instruct", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + HF_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ inputs: teks })
+    });
+    if (!r.ok) {
+      console.log("HF catat error:", r.status, await r.text());
+      return res.json({ error: "HF catat gagal" });
+    }
+    const data = await r.json();
+    res.json({ angka: data });
+  } catch (e) {
+    console.log("Error /catat:", e);
+    res.json({ error: "catat error" });
+  }
+});
+
+// BARU - /sortir - TUKANG SORTIR Aris via Hugging Face
+app.post('/sortir', async (req, res) => {
+  try {
+    if (!HF_KEY) return res.json({ error: "HF_API_KEY belum dipasang di Render." });
+    const pertanyaanBos = (req.body?.pertanyaan || req.body?.pesan || "").toString().trim();
+    const daftarFile = Array.isArray(req.body?.daftarFile) ? req.body.daftarFile : [];
+    if (!pertanyaanBos || !daftarFile.length) return res.json({ error: "pertanyaan / daftarFile kosong" });
+    const r = await fetch("https://router.huggingface.co/hf-inference/models/madebyaris/rerank-indonesia", {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + HF_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ inputs: { source_sentence: pertanyaanBos, sentences: daftarFile } })
+    });
+    if (!r.ok) {
+      console.log("HF sortir error:", r.status, await r.text());
+      return res.json({ error: "HF sortir gagal" });
+    }
+    const skor = await r.json();
+    const hasil = daftarFile.map((file, i) => ({ file, skor: skor[i] }))
+      .sort((a, b) => b.skor - a.skor)
+      .slice(0, 5);
+    res.json({ hasil });
+  } catch (e) {
+    console.log("Error /sortir:", e);
+    res.json({ error: "sortir error" });
   }
 });
 
